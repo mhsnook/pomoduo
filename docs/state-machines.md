@@ -163,9 +163,12 @@ stateDiagram-v2
 
 ## A pomo
 
-`src/client/SessionPage.tsx` moves a pomo when the clock changes, whoever
-changed it. `src/client/lib/ledger.ts` holds the steps. A pomo's state is its
-`end` (empty while open), `runningSince`, and `confirmed`.
+`afterClockChange` in `src/client/lib/ledger.ts` moves the pomos when the
+clock changes, whoever changed it, and says when to ask for a review or which
+day a pomo belongs to. `src/client/SessionPage.tsx` holds the pomos, the open
+review and the day question together, and applies each change to the latest
+of them. A pomo's state is its `end` (empty while open), `runningSince`, and
+`confirmed`.
 
 ```mermaid
 stateDiagram-v2

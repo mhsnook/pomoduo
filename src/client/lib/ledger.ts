@@ -3,6 +3,7 @@
  * pomodance. It stays on this device until the general room exists
  * (tree/architecture.md, "The general room").
  */
+import type { Clock, Command } from '../../shared/clock'
 import { read, write } from './storage'
 
 export type Pomo = {
@@ -240,4 +241,91 @@ export function formatDuration(minutes: number) {
 	const rest = minutes % 60
 	if (!hours) return `${rest}m`
 	return rest ? `${hours}h ${String(rest).padStart(2, '0')}m` : `${hours}h`
+}
+
+/** A pomo opening now, under `day`, with the intention as it stands. */
+export const newPomo = ({
+	id,
+	day,
+	intention,
+	now,
+	running,
+}: {
+	id: string
+	day: string
+	intention: string
+	now: number
+	running: boolean
+}): Pomo => ({
+	id,
+	day,
+	start: new Date(now).toISOString(),
+	end: null,
+	intention,
+	note: '',
+	confirmed: false,
+	workedMs: 0,
+	runningSince: running ? now : null,
+})
+
+/** The ledger as the session page holds it: the pomos, and what it is asking about them. */
+export type Ledger = {
+	pomos: Pomo[]
+	/** The pomo that just closed, waiting to be reviewed. */
+	review: Pomo | null
+	/** Whether to ask if a pomo that opened past 4am belongs to the new day. */
+	askDay: boolean
+}
+
+export type ClockChange = { before: Clock; after: Clock; command: Command['type'] }
+
+/**
+ * What one change of the session's clock does to the ledger, whoever made it.
+ * Work ending closes the open pomo, or drops it if it barely ran. A jump back
+ * out of a break takes back the pomo that break ended. The worked time follows
+ * the clock's pauses and starts within work. Work running with no pomo open
+ * opens one. `id` is the id that pomo takes, if one opens.
+ */
+export function afterClockChange(
+	ledger: Ledger,
+	{ before, after, command }: ClockChange,
+	at: { now: number; day: string; intention: string; id: string },
+): Ledger {
+	const { now, day } = at
+	let { pomos, review, askDay } = ledger
+	const wasRunning = before.endsAt !== null
+	const isRunning = after.endsAt !== null
+	const open = () => pomos.find((p) => p.end === null) ?? null
+	const replace = (pomo: Pomo) => pomos.map((p) => (p.id === pomo.id ? pomo : p))
+
+	if (before.phase === 'work' && after.phase === 'break') {
+		const current = open()
+		if (current && isThrowaway(current, now)) {
+			pomos = pomos.filter((p) => p.id !== current.id)
+		} else if (current) {
+			review = { ...pauseWork(current, now), end: new Date(now).toISOString() }
+			pomos = replace(review)
+		}
+	}
+	if (before.phase === 'break' && after.phase === 'work' && command === 'nudge') {
+		const last = lastUnreviewed(pomos, day)
+		if (last) {
+			const reopened = { ...last, end: null }
+			pomos = replace(isRunning ? resumeWork(reopened, now) : reopened)
+			if (review?.id === last.id) review = null
+		}
+	}
+	if (before.phase === 'work' && after.phase === 'work') {
+		const current = open()
+		if (current && wasRunning && !isRunning) pomos = replace(pauseWork(current, now))
+		if (current && !wasRunning && isRunning) pomos = replace(resumeWork(current, now))
+	}
+	if (after.phase === 'work' && isRunning && !open()) {
+		if (straddlesRollover(day, pomos, now)) askDay = true
+		pomos = [...pomos, newPomo({ ...at, running: true })]
+	}
+
+	if (pomos === ledger.pomos && review === ledger.review && askDay === ledger.askDay)
+		return ledger
+	return { pomos, review, askDay }
 }

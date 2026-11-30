@@ -36,13 +36,14 @@ import {
 } from './components/ui'
 import { cn } from './lib/format'
 import {
+	afterClockChange,
 	byStart,
 	closeAbandoned,
 	dayLabel,
-	isThrowaway,
-	lastUnreviewed,
 	loadDay,
 	loadIntention,
+	type LedgerState,
+	newPomo,
 	pauseWork,
 	type Pomo,
 	pomoNumberOf,
@@ -52,7 +53,6 @@ import {
 	saveDay,
 	saveIntention,
 	savePomos,
-	straddlesRollover,
 	workDayOf,
 } from './lib/ledger'
 import { type PlayerReport, reactionTo, type Told } from './lib/player'
@@ -230,7 +230,16 @@ function Session({
 		onVoice: connection.voice,
 	})
 
-	const [pomos, setPomos] = useState(readPomos)
+	const [ledger, setLedger] = useState<LedgerState>(() => ({
+		pomos: readPomos(),
+		review: null,
+		askDay: false,
+	}))
+	const { pomos, review, askDay: askRollover } = ledger
+	const setPomos = (next: Pomo[] | ((pomos: Pomo[]) => Pomo[])) =>
+		setLedger((l) => ({ ...l, pomos: typeof next === 'function' ? next(l.pomos) : next }))
+	const setReview = (pomo: Pomo | null) => setLedger((l) => ({ ...l, review: pomo }))
+	const setAskRollover = (ask: boolean) => setLedger((l) => ({ ...l, askDay: ask }))
 	const [day, setDay] = useState(() => resolveDay(loadDay(), pomos, Date.now()))
 	// the saved intention belongs to the saved day; a new day starts blank
 	const [intention, setIntention] = useState(
@@ -248,9 +257,7 @@ function Session({
 		return () => clearTimeout(id)
 	}, [connection, status, settings.name, intention])
 
-	const [review, setReview] = useState<Pomo | null>(null)
 	const [editing, setEditing] = useState<Pomo | null>(null)
-	const [askRollover, setAskRollover] = useState(false)
 	const [showSettings, setShowSettings] = useState(false)
 	const [nameAsked, setNameAsked] = useState(false)
 	const [copied, setCopied] = useState(false)
@@ -292,18 +299,6 @@ function Session({
 	useEffect(() => saveDay(day), [day])
 	useEffect(() => saveIntention(intention), [intention])
 
-	const newPomo = (now: number, running: boolean): Pomo => ({
-		id: crypto.randomUUID(),
-		day,
-		start: new Date(now).toISOString(),
-		end: null,
-		intention,
-		note: '',
-		confirmed: false,
-		workedMs: 0,
-		runningSince: running ? now : null,
-	})
-
 	// Once the session's clock is known: end any pomo a closed tab left open,
 	// unless the clock is still in the work phase it belongs to; bring the worked
 	// time up to date; and open a pomo if the clock is already running work.
@@ -322,7 +317,10 @@ function Session({
 			// question moves it on from there
 			setDay(open.day)
 		} else if (clock.phase === 'work' && running) {
-			setPomos([...tidy, newPomo(now, true)])
+			setPomos([
+				...tidy,
+				newPomo({ id: crypto.randomUUID(), day, intention, now, running: true }),
+			])
 		} else {
 			setPomos(tidy)
 		}
@@ -345,63 +343,14 @@ function Session({
 	}, [ledgerReady, connection])
 
 	// The ledger and the video react to the clock, whoever moved it.
-	const patchPomo = (id: string, patch: Partial<Pomo>) =>
-		setPomos((ps) => ps.map((p) => (p.id === id ? { ...p, ...patch } : p)))
-
-	// what a pomo opened or closed in this same event has done to `current`
-	const opened = useRef<Pomo | null | undefined>(undefined)
-
-	const openPomo = (now: number) => {
-		if ((opened.current === undefined ? current : opened.current) !== null) return
-		if (straddlesRollover(day, pomos, now)) setAskRollover(true)
-		const pomo = newPomo(now, true)
-		opened.current = pomo
-		setPomos((ps) => [...ps, pomo])
-	}
-
-	const closePomo = (now: number) => {
-		if (!current) return
-		opened.current = null
-		if (isThrowaway(current, now)) {
-			setPomos((ps) => ps.filter((p) => p.id !== current.id))
-			return
-		}
-		const closed = { ...pauseWork(current, now), end: new Date(now).toISOString() }
-		patchPomo(current.id, closed)
-		setReview(closed)
-	}
-
-	const onChange = useEffectEvent(
-		({ before, after, command }: Extract<SessionEvent, { type: 'change' }>) => {
-			const now = Date.now()
-			opened.current = undefined
-			if (after.phase !== before.phase) sounds.ring()
-			else if (command === 'start') sounds.beep()
-			else sounds.click()
-
-			const wasRunning = before.endsAt !== null
-			const isRunning = after.endsAt !== null
-			if (before.phase === 'work' && after.phase === 'break') closePomo(now)
-			if (before.phase === 'break' && after.phase === 'work' && command === 'nudge') {
-				// jumping back out of a break takes back the pomo that break ended
-				const last = lastUnreviewed(pomos, day)
-				if (last) {
-					const reopened = isRunning
-						? resumeWork({ ...last, end: null }, now)
-						: { ...last, end: null }
-					patchPomo(last.id, reopened)
-					opened.current = reopened
-					setReview((r) => (r?.id === last.id ? null : r))
-				}
-			}
-			// the worked time follows the clock's pauses and starts within work
-			if (before.phase === 'work' && after.phase === 'work' && current) {
-				if (wasRunning && !isRunning) patchPomo(current.id, pauseWork(current, now))
-				if (!wasRunning && isRunning) patchPomo(current.id, resumeWork(current, now))
-			}
-			if (after.phase === 'work' && isRunning) openPomo(now)
-		},
-	)
+	const onChange = useEffectEvent((change: Extract<SessionEvent, { type: 'change' }>) => {
+		const { before, after, command } = change
+		if (after.phase !== before.phase) sounds.ring()
+		else if (command === 'start') sounds.beep()
+		else sounds.click()
+		const at = { now: Date.now(), day, intention, id: crypto.randomUUID() }
+		setLedger((l) => afterClockChange(l, change, at))
+	})
 
 	/** Play or pause a player, remembering that the page asked for it. */
 	const tell = (p: Phase, want: 'play' | 'pause') => {

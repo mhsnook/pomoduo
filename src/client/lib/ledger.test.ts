@@ -1,13 +1,18 @@
 import { describe, expect, it } from 'vitest'
 
+import { apply, type Clock, type Command, freshClock } from '../../shared/clock'
 import {
+	afterClockChange,
 	byStart,
+	type ClockChange,
 	closeAbandoned,
 	dayTotals,
 	draftError,
 	draftOf,
 	formatDuration,
 	isThrowaway,
+	type LedgerState,
+	newPomo,
 	pastDays,
 	pauseWork,
 	type Pomo,
@@ -279,5 +284,160 @@ describe('pomoNumberOf', () => {
 			pomoAt(morning, WORK_MS),
 		]
 		expect(pomoNumberOf(pomos, day)).toBe(2)
+	})
+})
+
+describe('afterClockChange', () => {
+	const T = new Date(2026, 10, 27, 10).getTime()
+	const day = workDayOf(new Date(T))
+	const at = (now: number) => ({ now, day, intention: 'ship it', id: `new-${now}` })
+	const empty: LedgerState = { pomos: [], review: null, askDay: false }
+
+	/** One command applied to the clock, as a change the ledger hears about. */
+	function change(before: Clock, command: Command, now: number): ClockChange {
+		const after = apply(before, command, now)
+		if (!after) throw new Error(`${command.type} changed nothing`)
+		return { before, after, command: command.type }
+	}
+	const stopped = freshClock()
+	const running = apply(stopped, { type: 'start' }, T)!
+
+	it('opens a pomo when work starts running', () => {
+		const next = afterClockChange(empty, change(stopped, { type: 'start' }, T), at(T))
+		expect(next.pomos).toEqual([
+			{ ...newPomo({ ...at(T), running: true }), id: `new-${T}` },
+		])
+		expect(next.askDay).toBe(false)
+	})
+
+	it('follows pauses and starts within work, without opening another', () => {
+		const opened = afterClockChange(empty, change(stopped, { type: 'start' }, T), at(T))
+		const paused = afterClockChange(
+			opened,
+			change(running, { type: 'pause' }, T + 10 * 60_000),
+			at(T + 10 * 60_000),
+		)
+		expect(paused.pomos).toHaveLength(1)
+		expect(paused.pomos[0]).toMatchObject({ workedMs: 10 * 60_000, runningSince: null })
+
+		const pausedClock = apply(running, { type: 'pause' }, T + 10 * 60_000)!
+		const resumed = afterClockChange(
+			paused,
+			change(pausedClock, { type: 'start' }, T + 20 * 60_000),
+			at(T + 20 * 60_000),
+		)
+		expect(resumed.pomos).toHaveLength(1)
+		expect(resumed.pomos[0]).toMatchObject({
+			workedMs: 10 * 60_000,
+			runningSince: T + 20 * 60_000,
+		})
+	})
+
+	it('closes the open pomo when work ends, and asks for its review', () => {
+		const opened = afterClockChange(empty, change(stopped, { type: 'start' }, T), at(T))
+		const now = T + 25 * 60_000
+		const next = afterClockChange(
+			opened,
+			change(running, { type: 'rollover' }, now),
+			at(now),
+		)
+		const closed = {
+			...opened.pomos[0],
+			end: new Date(now).toISOString(),
+			workedMs: 25 * 60_000,
+			runningSince: null,
+		}
+		expect(next.pomos).toEqual([closed])
+		expect(next.review).toEqual(closed)
+	})
+
+	it('drops a pomo that barely ran instead of filing it', () => {
+		const opened = afterClockChange(empty, change(stopped, { type: 'start' }, T), at(T))
+		const now = T + 30_000
+		const next = afterClockChange(opened, change(running, { type: 'skip' }, now), at(now))
+		expect(next.pomos).toEqual([])
+		expect(next.review).toBeNull()
+	})
+
+	it('takes back the pomo a break ended when a jump goes back into work', () => {
+		const opened = afterClockChange(empty, change(stopped, { type: 'start' }, T), at(T))
+		const endedAt = T + 25 * 60_000
+		const inBreak = apply(running, { type: 'rollover' }, endedAt)!
+		const closed = afterClockChange(
+			opened,
+			change(running, { type: 'rollover' }, endedAt),
+			at(endedAt),
+		)
+		const now = endedAt + 60_000
+		const next = afterClockChange(
+			closed,
+			change(inBreak, { type: 'nudge', deltaMs: -5 * 60_000 }, now),
+			at(now),
+		)
+		expect(next.pomos).toHaveLength(1)
+		expect(next.pomos[0]).toMatchObject({
+			id: opened.pomos[0].id,
+			end: null,
+			runningSince: now,
+			workedMs: 25 * 60_000,
+		})
+		expect(next.review).toBeNull()
+	})
+
+	it('takes back the pomo paused when a jump goes back into stopped work', () => {
+		const opened = afterClockChange(empty, change(stopped, { type: 'start' }, T), at(T))
+		const endedAt = T + 25 * 60_000
+		const closed = afterClockChange(
+			opened,
+			change(running, { type: 'rollover' }, endedAt),
+			at(endedAt),
+		)
+		const pausedBreak = apply(
+			apply(running, { type: 'rollover' }, endedAt)!,
+			{ type: 'pause' },
+			endedAt + 30_000,
+		)!
+		const now = endedAt + 60_000
+		const next = afterClockChange(
+			closed,
+			change(pausedBreak, { type: 'nudge', deltaMs: -5 * 60_000 }, now),
+			at(now),
+		)
+		expect(next.pomos).toEqual([
+			{ ...closed.pomos[0], end: null, runningSince: null, workedMs: 25 * 60_000 },
+		])
+		expect(next.review).toBeNull()
+	})
+
+	it('leaves a pomo the person has reviewed where it is when a jump goes back', () => {
+		const filed = pomoAt(T, WORK_MS, { day, confirmed: true })
+		const inBreak = apply(running, { type: 'rollover' }, T + WORK_MS)!
+		const now = T + WORK_MS + 60_000
+		const next = afterClockChange(
+			{ ...empty, pomos: [filed] },
+			change(inBreak, { type: 'nudge', deltaMs: -5 * 60_000 }, now),
+			at(now),
+		)
+		expect(next.pomos[0]).toBe(filed)
+		expect(next.pomos[1]).toMatchObject({ id: `new-${now}`, end: null })
+	})
+
+	it('asks which day a pomo belongs to when it opens across 4am', () => {
+		const late = new Date(2026, 10, 28, 2).getTime()
+		const filed = pomoAt(late, WORK_MS)
+		const now = new Date(2026, 10, 28, 4, 30).getTime()
+		const next = afterClockChange(
+			{ ...empty, pomos: [filed] },
+			change(stopped, { type: 'start' }, now),
+			{ now, day: filed.day, intention: '', id: 'late' },
+		)
+		expect(next.askDay).toBe(true)
+		expect(next.pomos[1]).toMatchObject({ id: 'late', day: filed.day })
+	})
+
+	it('hands back the same ledger for a change that touches no pomo', () => {
+		const inBreak = apply(running, { type: 'skip' }, T)!
+		const next = afterClockChange(empty, change(inBreak, { type: 'pause' }, T), at(T))
+		expect(next).toBe(empty)
 	})
 })

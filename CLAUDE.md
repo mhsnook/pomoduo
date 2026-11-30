@@ -13,7 +13,15 @@ synced through party-db.
 - `docs/` describes only what the code does today. Update it when behaviour
   changes.
 - `CONTEXT.md` is the glossary. Use its words in code, copy, and commits.
-- `src/shared/` runs on both sides: the clock model and the wire schemas.
+- `src/shared/` holds pure modules: no storage, no network, and no clock of
+  their own. A rule written here runs the same in the room, on every device,
+  and in anything that stands in for the room, and is tested in Node. State
+  machines belong here.
+  - `clock.ts`: the clock and its commands, through `apply`. Room and devices.
+  - `vote.ts`: the break vote and its bank, run inside `apply`.
+  - `session.ts`: what the room does around the clock (presence, the call's
+    columns, the alarm), through `handle`.
+  - `schema.ts`: the rows and requests that cross the wire.
 - `src/server/` is the Worker and the session room.
 - `src/client/` is the app. `lib/` holds pure modules with co-located tests.
 

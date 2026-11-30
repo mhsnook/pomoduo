@@ -76,7 +76,9 @@ A room of one gets a dance and leaves the tally as it was.
 
 ## Being in a session
 
-`src/server/session.ts`. Two levels: each member, and the session as a whole.
+`handle` in `src/shared/session.ts`, which the Durable Object in
+`src/server/session.ts` calls for each request, socket and alarm. Two levels:
+each member, and the session as a whole.
 
 A member is here while any of their devices has a socket open:
 
@@ -159,7 +161,7 @@ stateDiagram-v2
   separate too. A clean ask counts as granted, because some browsers never
   report it.
 - The room clears a member's call columns when the call closes and when they
-  go away.
+  go away, in `handle` (`src/shared/session.ts`).
 
 ## A pomo
 

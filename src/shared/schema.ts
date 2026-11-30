@@ -111,12 +111,14 @@ export const memberUpdateSchema = z.object({
 	name: z.string().max(40),
 	intention: z.string().max(500),
 })
+export type MemberRequest = z.infer<typeof memberUpdateSchema>
 
 /** What a device sends to pick a kind of break, or to take its pick back. */
 export const voteSchema = z.object({
 	id: z.string().min(1).max(64),
 	vote: breakKind.nullable(),
 })
+export type VoteRequest = z.infer<typeof voteSchema>
 
 /** What a device sends to say how it sits on the call, and where its mic is. */
 export const voiceSchema = z.object({

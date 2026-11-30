@@ -34,6 +34,7 @@ import {
 	Toggle,
 	TransportButton,
 } from './components/ui'
+import { shownDialog } from './lib/dialogs'
 import { cn } from './lib/format'
 import {
 	afterClockChange,
@@ -268,7 +269,6 @@ function Session({
 	const askName =
 		!settings.name &&
 		!nameAsked &&
-		!showSettings &&
 		members.some((m) => m.here && m.id !== connection.memberId)
 
 	const [tracks, setTracks] = useState<
@@ -286,6 +286,14 @@ function Session({
 	/** Whether each player has ever actually played: only one that has may stop the clock. */
 	const played = useRef<Record<Phase, boolean>>({ work: false, break: false })
 	const [confirmSwitch, setConfirmSwitch] = useState<Phase | null>(null)
+	const dialog = shownDialog({
+		settings: showSettings,
+		edit: editing !== null,
+		switch: confirmSwitch !== null,
+		review: review !== null,
+		day: askRollover,
+		name: askName,
+	})
 	const [playersReady, setPlayersReady] = useState(0)
 	const [musicBlocked, setMusicBlocked] = useState(false)
 
@@ -345,8 +353,11 @@ function Session({
 	// The ledger and the video react to the clock, whoever moved it.
 	const onChange = useEffectEvent((change: Extract<SessionEvent, { type: 'change' }>) => {
 		const { before, after, command } = change
-		if (after.phase !== before.phase) sounds.ring()
-		else if (command === 'start') sounds.beep()
+		if (after.phase !== before.phase) {
+			// a switch asked for in the phase that just ended has nothing left to switch
+			setConfirmSwitch(null)
+			sounds.ring()
+		} else if (command === 'start') sounds.beep()
 		else sounds.click()
 		const at = { now: Date.now(), day, intention, id: crypto.randomUUID() }
 		setLedger((l) => afterClockChange(l, change, at))
@@ -768,7 +779,7 @@ function Session({
 				</a>
 			</footer>
 
-			{askName && (
+			{dialog === 'name' && (
 				<NameDialog
 					onSave={(name) => {
 						updateSettings({ name })
@@ -778,7 +789,7 @@ function Session({
 				/>
 			)}
 
-			{showSettings && (
+			{dialog === 'settings' && (
 				<Modal testId="settings-dialog" onDismiss={() => setShowSettings(false)}>
 					<h2 className="font-display text-2xl">Settings</h2>
 					<SettingInput
@@ -834,7 +845,7 @@ function Session({
 				</Modal>
 			)}
 
-			{review && (
+			{dialog === 'review' && review && (
 				<ReviewDialog
 					pomo={review}
 					onDismiss={() =>
@@ -844,7 +855,7 @@ function Session({
 				/>
 			)}
 
-			{editing && (
+			{dialog === 'edit' && editing && (
 				<EditPomoDialog
 					pomo={editing}
 					otherInProgress={current !== null && current.id !== editing.id}
@@ -862,7 +873,7 @@ function Session({
 				/>
 			)}
 
-			{confirmSwitch && (
+			{dialog === 'switch' && confirmSwitch && (
 				<Modal testId="confirm-switch-dialog" onDismiss={() => setConfirmSwitch(null)}>
 					<h2 className="font-display text-2xl">
 						{confirmSwitch === 'break'
@@ -893,7 +904,7 @@ function Session({
 				</Modal>
 			)}
 
-			{askRollover && (
+			{dialog === 'day' && (
 				<Modal testId="rollover-dialog" onDismiss={() => setAskRollover(false)}>
 					<h2 className="font-display text-2xl">It’s past 4am</h2>
 					<p>

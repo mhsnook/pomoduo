@@ -257,6 +257,9 @@ blocked the sound, and the next click or key anywhere tries again.
 once. If the visit came from the front page and the clock is stopped, it then
 presses start, once.
 
-**Dialogs.** Each dialog has its own flag: the name, settings, the review,
-editing a pomo, switching phase, and the day question. More than one can be
-open at a time.
+**Dialogs.** Each dialog belongs to the state that wants it: the review and
+the day question to the ledger, the switch to the players, the name to the
+roster, and settings and editing to a click. `src/client/lib/dialogs.ts` shows
+one at a time, in this order: settings, editing, the switch, the review, the
+day question, the name. The others wait and show once it closes. A switch
+still waiting when the phase changes is dropped.

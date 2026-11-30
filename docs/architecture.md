@@ -52,7 +52,20 @@ phase. When the last socket closes, it notes the time; if nobody is back a
 full work phase plus a break later, it ends the session: the clock goes back
 to the top of work, stopped.
 
-Every change runs one at a time.
+Every change runs one at a time, and every event reschedules the alarm, a
+member's request included.
+
+**The rules and the room.** What the room does is decided in
+`src/shared/session.ts`, a pure module beside the clock. `handle(state, event,
+now)` takes what the session holds (the clock row, the members, the tracks,
+`emptySince`, and the member id each open socket carries), one thing that
+happened (a request, a socket opening or closing, or the alarm), and the time.
+It answers with the batches of inserts, updates and deletes to write, in
+order, the new `emptySince`, and when the alarm is next due, or null. The
+Durable Object owns SQLite, the sockets, the member cookie, the schema
+migrations and the alarm itself: for each event it reads its rows, calls
+`handle`, commits every batch in one party-db `commit`, stores `emptySince`,
+and sets or deletes the alarm.
 
 ## The clock
 
@@ -61,8 +74,9 @@ client run it. A command is applied with `apply(clock, command, now)`:
 
 - The room applies it when it arrives, and stamps the row with server time and
   the member who sent it. Everything that follows from a change — the row, the
-  vote clearing, the call emptying — happens in the room's `settle`, so a new
-  consequence is written once rather than once per command.
+  call emptying, the roster clearing when the session ends — happens in
+  `settle`, inside `handle` in `src/shared/session.ts`, so a new consequence
+  is written once rather than once per command.
 - The device that pressed applies it at the press, so the press shows at once.
 - A rollover chains from the exact end time, so the room and every device
   land on the same next phase without talking to each other.
@@ -95,7 +109,8 @@ from, null while a track is still coming up and null for good for a listener.
 
 When the call closes, each device comes off it as its own clock reaches the
 same place, and the room clears the call columns for anyone who did not. A
-member who leaves the session comes off the call with them.
+member who leaves the session comes off the call with them. Both rules are in
+`src/shared/session.ts`.
 
 ## A device
 

@@ -86,6 +86,10 @@ the product; the pair is.
   applies a command at once; the DO applies it on arrival and everyone's
   timer settles to the DO's end time. Devices count with a steady timer and
   correct drift over 100 ms from messages they already get. No ping.
+- [Losing the connection](rules.md#losing-the-connection): the controls
+  that need the session turn off, and the video plays on or pauses locally.
+  Coming back is joining again, and a video paused offline asks before it
+  plays.
 - [Playlists keep their place](rules.md#playlists-keep-their-place): each
   playlist carries on across pomos, and the clock row holds its place.
 - [A shared clock in two browsers](prototypes.md#a-shared-clock-in-two-browsers):

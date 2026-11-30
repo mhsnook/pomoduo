@@ -106,6 +106,27 @@ Any member can start, pause, nudge, scrub, or skip. Every change is broadcast
 with who did it, so a nudge reads as "Em pushed the clock forward a minute".
 There is no host. Pomoduo is peers.
 
+### Losing the connection
+
+A device that loses its connection to the session turns off the controls
+that need it: the clock's, the vote, and the call. Everything that belongs
+to the device alone keeps working: its ledger, its settings, and its
+playlists.
+
+The video keeps playing where it was, and the person can pause it. That
+pause stays on their device and is not a command. A press that was on its
+way when the connection went may never be answered, and the device does not
+wait for it.
+
+When the connection comes back, the device takes the room's clock as if it
+were joining, and puts both playlists where that clock says. A video the
+person paused while offline does not start again by itself: the page asks
+whether to play it.
+
+A device has a say over what it does, which is whether it plays sound and
+whether its mic is on. What plays, and when, is the room's, and a device
+coming back takes what the room has.
+
 ## Break types
 
 Every break is one of two kinds:

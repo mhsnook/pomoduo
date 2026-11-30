@@ -29,10 +29,14 @@ import type { Vote } from './vote'
  */
 export const GONE_AFTER_MS = 10 * 60_000
 
-/** Everything the session holds when something happens. */
-export type SessionState = {
+/** What the session holds that one event can depend on. */
+export type SessionStateServer = {
 	clock: ClockRow | null
 	members: Member[]
+	/**
+	 * The track rows the event names: for a `track` request, the one with its id
+	 * if the session has learned it. Every other event needs none.
+	 */
 	tracks: Track[]
 	/** When the last socket closed, while nobody has come back. */
 	emptySince: number | null
@@ -45,7 +49,7 @@ export type SessionState = {
 }
 
 /** One thing that happened to the session. */
-export type SessionEvent =
+export type SessionEventServer =
 	| { type: 'command'; request: CommandRequest }
 	| { type: 'member'; request: MemberRequest }
 	| { type: 'vote'; request: VoteRequest }
@@ -106,7 +110,7 @@ function forgetAt(members: Member[]): number | null {
  * the moment the member away longest is forgotten, and the end of an empty
  * session.
  */
-function nextAlarm(state: SessionState): number | null {
+function nextAlarm(state: SessionStateServer): number | null {
 	const clock = state.clock ? clockOf(state.clock) : null
 	const times = [
 		clock?.endsAt ?? null,
@@ -117,7 +121,11 @@ function nextAlarm(state: SessionState): number | null {
 }
 
 /** What the session does when one thing happens at `now`. */
-export function handle(start: SessionState, event: SessionEvent, now: number): Outcome {
+export function handle(
+	start: SessionStateServer,
+	event: SessionEventServer,
+	now: number,
+): Outcome {
 	let state = start
 	const writes: Batch[] = []
 	let row: ClockRow | null = null

@@ -7,8 +7,8 @@ import {
 	GONE_AFTER_MS,
 	handle,
 	type Outcome,
-	type SessionEvent,
-	type SessionState,
+	type SessionEventServer,
+	type SessionStateServer,
 } from './session'
 
 const T = 1_000_000
@@ -16,7 +16,7 @@ const MIN = 60_000
 const MIC = { sessionId: 'sfu-session', trackName: 'mic' }
 const short = { work: 5 * MIN, break: 1 * MIN }
 
-const session = (state: Partial<SessionState> = {}): SessionState => ({
+const session = (state: Partial<SessionStateServer> = {}): SessionStateServer => ({
 	clock: null,
 	members: [],
 	tracks: [],
@@ -53,7 +53,7 @@ const rowOf = (clock: Clock, revision = 1): ClockRow => ({
 /** A clock of five-minute work and one-minute breaks, running from T. */
 const running = () => rowOf(apply(freshClock(short), { type: 'start' }, T)!)
 
-const command = (command: MemberCommand): SessionEvent => ({
+const command = (command: MemberCommand): SessionEventServer => ({
 	type: 'command',
 	request: { id: 'c1', actor: 'Ana', command },
 })
@@ -117,7 +117,7 @@ describe('presence', () => {
 
 	it('writes nothing for details, a pick or a place on the call that have not changed', () => {
 		const state = session({ members: [member('ana', { vote: 'yap', muted: true })] })
-		const same: SessionEvent[] = [
+		const same: SessionEventServer[] = [
 			{ type: 'member', request: { id: 'ana', name: 'ana', intention: '' } },
 			{ type: 'vote', request: { id: 'ana', vote: 'yap' } },
 			{

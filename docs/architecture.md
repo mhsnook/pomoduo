@@ -57,8 +57,9 @@ member's request included.
 
 **The rules and the room.** What the room does is decided in
 `src/shared/session.ts`, a pure module beside the clock. `handle(state, event,
-now)` takes what the session holds (the clock row, the members, the tracks,
-`emptySince`, and the member id each open socket carries), one thing that
+now)` takes what the event can depend on (the clock row, the members, the
+track a `track` request names, `emptySince`, and the member id each open
+socket carries), one thing that
 happened (a request, a socket opening or closing, or the alarm), and the time.
 It answers with the batches of inserts, updates and deletes to write, in
 order, the new `emptySince`, and when the alarm is next due, or null. The

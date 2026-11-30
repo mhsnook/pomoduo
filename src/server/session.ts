@@ -18,8 +18,8 @@ import {
 import {
 	handle,
 	type Outcome,
-	type SessionEvent,
-	type SessionState,
+	type SessionEventServer,
+	type SessionStateServer,
 } from '../shared/session'
 import { FIRST_KIND, freshTally } from '../shared/vote'
 
@@ -180,7 +180,7 @@ export class Session extends PartyDbServer<Env> {
 	private async accept<T>(
 		req: Request,
 		schema: ZodType<T>,
-		event: (request: T) => SessionEvent,
+		event: (request: T) => SessionEventServer,
 	) {
 		const parsed = schema.safeParse(await req.json().catch(() => null))
 		if (!parsed.success)
@@ -205,23 +205,29 @@ export class Session extends PartyDbServer<Env> {
 	 * alarm.
 	 */
 	private run(
-		event: SessionEvent,
+		event: SessionEventServer,
 		closingId?: string,
 	): Promise<{ now: number; outcome: Outcome }> {
 		return this.serially(async () => {
 			const now = Date.now()
-			const outcome = handle(await this.read(closingId), event, now)
+			const state = await this.read(event, closingId)
+			const outcome = handle(state, event, now)
 			if (outcome.writes.length > 0) await this.commit(outcome.writes)
-			if (outcome.emptySince === null) await this.ctx.storage.delete(EMPTY_SINCE)
-			else await this.ctx.storage.put(EMPTY_SINCE, outcome.emptySince)
+			if (outcome.emptySince !== state.emptySince) {
+				if (outcome.emptySince === null) await this.ctx.storage.delete(EMPTY_SINCE)
+				else await this.ctx.storage.put(EMPTY_SINCE, outcome.emptySince)
+			}
 			if (outcome.alarmAt === null) await this.ctx.storage.deleteAlarm()
 			else await this.ctx.storage.setAlarm(outcome.alarmAt)
 			return { now, outcome }
 		})
 	}
 
-	/** Everything the session holds, leaving out a socket that is closing right now. */
-	private async read(closingId?: string): Promise<SessionState> {
+	/** What the event can depend on, leaving out a socket that is closing right now. */
+	private async read(
+		event: SessionEventServer,
+		closingId?: string,
+	): Promise<SessionStateServer> {
 		const sql = this.ctx.storage.sql
 		const [raw] = sql.exec('SELECT * FROM clock WHERE id = ?', CLOCK_ROW_ID).toArray()
 		const clock = raw
@@ -236,10 +242,13 @@ export class Session extends PartyDbServer<Env> {
 		return {
 			clock,
 			members: sql.exec('SELECT * FROM members').toArray().map(parseMember),
-			tracks: sql
-				.exec('SELECT * FROM tracks')
-				.toArray()
-				.map((row) => trackSchema.parse(row)),
+			tracks:
+				event.type === 'track'
+					? sql
+							.exec('SELECT * FROM tracks WHERE id = ?', event.request.id)
+							.toArray()
+							.map((row) => trackSchema.parse(row))
+					: [],
 			emptySince: (await this.ctx.storage.get<number>(EMPTY_SINCE)) ?? null,
 			sockets: [...this.getConnections<SocketState>()]
 				.filter((c) => c.id !== closingId)

@@ -42,7 +42,7 @@ import {
 	dayLabel,
 	loadDay,
 	loadIntention,
-	type Ledger as LedgerState,
+	type LedgerState,
 	newPomo,
 	pauseWork,
 	type Pomo,

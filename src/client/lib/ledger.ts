@@ -269,7 +269,7 @@ export const newPomo = ({
 })
 
 /** The ledger as the session page holds it: the pomos, and what it is asking about them. */
-export type Ledger = {
+export type LedgerState = {
 	pomos: Pomo[]
 	/** The pomo that just closed, waiting to be reviewed. */
 	review: Pomo | null
@@ -287,10 +287,10 @@ export type ClockChange = { before: Clock; after: Clock; command: Command['type'
  * opens one. `id` is the id that pomo takes, if one opens.
  */
 export function afterClockChange(
-	ledger: Ledger,
+	ledger: LedgerState,
 	{ before, after, command }: ClockChange,
 	at: { now: number; day: string; intention: string; id: string },
-): Ledger {
+): LedgerState {
 	const { now, day } = at
 	let { pomos, review, askDay } = ledger
 	const wasRunning = before.endsAt !== null

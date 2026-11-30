@@ -11,7 +11,7 @@ import {
 	draftOf,
 	formatDuration,
 	isThrowaway,
-	type Ledger,
+	type LedgerState,
 	newPomo,
 	pastDays,
 	pauseWork,
@@ -291,7 +291,7 @@ describe('afterClockChange', () => {
 	const T = new Date(2026, 10, 27, 10).getTime()
 	const day = workDayOf(new Date(T))
 	const at = (now: number) => ({ now, day, intention: 'ship it', id: `new-${now}` })
-	const empty: Ledger = { pomos: [], review: null, askDay: false }
+	const empty: LedgerState = { pomos: [], review: null, askDay: false }
 
 	/** One command applied to the clock, as a change the ledger hears about. */
 	function change(before: Clock, command: Command, now: number): ClockChange {
@@ -381,6 +381,31 @@ describe('afterClockChange', () => {
 			runningSince: now,
 			workedMs: 25 * 60_000,
 		})
+		expect(next.review).toBeNull()
+	})
+
+	it('takes back the pomo paused when a jump goes back into stopped work', () => {
+		const opened = afterClockChange(empty, change(stopped, { type: 'start' }, T), at(T))
+		const endedAt = T + 25 * 60_000
+		const closed = afterClockChange(
+			opened,
+			change(running, { type: 'rollover' }, endedAt),
+			at(endedAt),
+		)
+		const pausedBreak = apply(
+			apply(running, { type: 'rollover' }, endedAt)!,
+			{ type: 'pause' },
+			endedAt + 30_000,
+		)!
+		const now = endedAt + 60_000
+		const next = afterClockChange(
+			closed,
+			change(pausedBreak, { type: 'nudge', deltaMs: -5 * 60_000 }, now),
+			at(now),
+		)
+		expect(next.pomos).toEqual([
+			{ ...closed.pomos[0], end: null, runningSince: null, workedMs: 25 * 60_000 },
+		])
 		expect(next.review).toBeNull()
 	})
 

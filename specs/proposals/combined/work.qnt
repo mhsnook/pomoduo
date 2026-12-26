@@ -50,7 +50,7 @@ module work {
     if (ran.keys().contains(work)) ran.get(work) else 0
 
   /// The figures in `newer`, and those of `older` for the work phases it has none of.
-  pure def over(older: int -> int, newer: int -> int): int -> int =
+  pure def merged(older: int -> int, newer: int -> int): int -> int =
     older.keys().union(newer.keys()).mapBy(k =>
       if (newer.keys().contains(k)) newer.get(k) else older.get(k))
 

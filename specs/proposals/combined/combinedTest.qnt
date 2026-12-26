@@ -81,23 +81,10 @@ module combinedTest {
   run aLineTypedBeforeTheStartWaitsTest = lineBeforeStart.expect(hasNothingToTell("you"))
     .then(does("you", start)).then(tells("you")).expect(friendSees("you") == 1)
   /// The same for a line typed while work is paused.
-  run aLineTypedWhilePausedWaitsTest = lineWhilePaused(NoFault).expect(hasNothingToTell("you"))
-  /// As built it is never sent.
+  run aLineTypedWhilePausedWaitsTest = lineWhilePaused.expect(hasNothingToTell("you"))
+  /// In the as-built model it is not sent again.
   run aLineTypedWithNoConnectionIsToldLaterTest = lineWithNoConnection
     .then(tells("you")).expect(friendSees("you") == 1)
-
-  // The wider rule, which tells a line typed in stopped work, and nothing else more
-
-  run theWiderRuleTellsALineBeforeTheStartTest =
-    lineBeforeStartTold(TypedLineIsSent).expect(and {
-      friendSees("you") == 1, not(aFriendSeesTheNextIntention),
-    })
-  run theWiderRuleTellsALineTypedWhilePausedTest =
-    lineWhilePaused(TypedLineIsSent).then(tells("you")).expect(friendSees("you") == 1)
-  run theWiderRuleTellsNothingInStoppedWorkTest =
-    intoStoppedWorkWith(TypedLineIsSent).expect(hasNothingToTell("you"))
-  run theWiderRuleTellsNothingAfterAFailedStartTest =
-    lostStartWith(TypedLineIsSent).expect(hasNothingToTell("you"))
 
   // Promises 4, 5 and 6
 
@@ -120,6 +107,9 @@ module combinedTest {
 
   run anAnswerOutOfOrderLeavesAPressUnansweredTest =
     answersOutOfOrder.expect(aPressIsNeverAnswered)
+  /// Not in the proposal: a row answers its press however late it comes.
+  run aLateRowCouldAnswerItsPressTest = answersOutOfOrderWith(LateRowAnswersToo)
+    .expect(not(aPressIsNeverAnswered) and not(theClocksDiffer))
 
   // New paths
 
@@ -220,7 +210,14 @@ module combinedTest {
   run jumpingBackTogetherLaterIsOnePomoTest =
     bothJumpBackLater.expect(promise3Holds and ledgerOf("you").keys() == Set(1, 2))
 
-  // One mistake put in for each rule. The checks have to notice.
+  // Mistakes put in on purpose. The checks have to notice.
+
+  run answerSkipsTheLedgerTest =
+    lostSkipWith(AnswerSkipsTheLedger).expect(theLedgerIsBehindTheClock)
+  run cardAnswersItselfTest = cardIgnoredWith(CardAnswersItself).expect(anAnswerIsGuessed)
+  run ignoredPomoIsLostTest = cardIgnoredWith(IgnoredPomoIsLost).expect(aFiledPomoIsGone)
+  run intentionReachesFiledPomosTest =
+    newIntentionInNextWorkWith(IntentionReachesFiledPomos).expect(aFiledPomoIsChanged)
 
   run reopeningClearsAnswersTest =
     answeredThenBackAndOnWith(ReopeningClearsAnswers).expect(anAnswerIsTaken)

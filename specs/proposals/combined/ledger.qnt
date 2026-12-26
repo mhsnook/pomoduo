@@ -36,16 +36,12 @@ module ledger {
     intention: int,
     // the line typed under "Next up", for the pomo after
     nextIntention: int,
-    // For the variant `TypedLineIsSent` only: the work phase that the line in the
-    // intention box was typed in, or 0.
-    typedIn: int,
     // For checking only: what the person last pressed for each pomo.
     pressed: int -> Finished,
   }
 
   pure val emptyLedger: Ledger = 
-    { pomos: Map(), at: 1, intention: 0, nextIntention: 0,
-      typedIn: 0, pressed: Map() }
+    { pomos: Map(), at: 1, intention: 0, nextIntention: 0, pressed: Map() }
 
   /// A pomo under a minute is dropped when work ends.
   pure val MIN_POMO = 1
@@ -93,7 +89,6 @@ module ledger {
     {
       ...ledger,
       at: work,
-      typedIn: 0,
       intention: line,
       nextIntention:
         if (has(ledger, ledger.at) or ledger.intention == line) ledger.nextIntention
@@ -104,7 +99,7 @@ module ledger {
   /// What the next pomo starts with, which is what the card shows under "Next up":
   /// the line typed there, or none after "Finished", or the same again. It is worked
   /// out from the answer, so an answer writes nothing but itself.
-  pure def upcoming(ledger: Ledger): int =
+  pure def nextLine(ledger: Ledger): int =
     if (ledger.nextIntention != 0) ledger.nextIntention
     else if (has(ledger, ledger.at) and ledger.pomos.get(ledger.at).finished == SaidFinished) 0
     else ledger.intention
@@ -113,7 +108,7 @@ module ledger {
   /// has its line there, and the next intention stays for the work after it.
   pure def movedOn(ledger: Ledger, work: int): Ledger =
     if (has(ledger, work)) { ...ledger, at: work, intention: ledger.pomos.get(work).intention }
-    else { ...ledger, at: work, intention: upcoming(ledger), nextIntention: 0 }
+    else { ...ledger, at: work, intention: nextLine(ledger), nextIntention: 0 }
 
   /// The whole of it: the ledger for this clock. The pomo of the work phase it is in
   /// opens, or opens again with the answers it had. `from` is how long that phase had
@@ -150,7 +145,6 @@ module ledger {
   pure def typedIntention(ledger: Ledger, line: int): Ledger = {
     ...ledger,
     intention: line,
-    typedIn: ledger.at,
     pomos: ledger.pomos.keys().mapBy(id => {
       pure val pomo = ledger.pomos.get(id)
       if (pomo.open) { ...pomo, intention: line } else pomo

@@ -42,6 +42,6 @@ module smallProposed {
   import pomoduo(
     DEVICES = Set("you"), OTHERS = Set("friend"), LENGTHS = { work: 2, rest: 1 },
     TAKING_TURNS = false,
-    BUDGET = { minutes: 3, presses: 2, lines: 0, answers: 0, troubles: 1 }
+    BUDGET = { minutes: 4, presses: 2, lines: 1, answers: 1, troubles: 1 }
   ).* from "./pomoduo"
 }

@@ -21,9 +21,9 @@ module device {
     | RowIsNotSaved
     // Rule 4: the device's own intention is sent whenever it changes, as built.
     | IntentionIsSentAtOnce
-    // Not a mistake but a wider rule 4: a line typed in the intention box before the
-    // work starts is sent too, once the room has that work up.
-    | TypedLineIsSent
+    // Not a mistake, and not in the proposal: a row older than the one held still
+    // answers its press.
+    | LateRowAnswersToo
     // A card left alone until work starts answers itself "Still going".
     | CardAnswersItself
     // A card left alone until work starts takes its pomo with it.
@@ -84,8 +84,6 @@ module device {
     if (fault == IntentionIsSentAtOnce) ledger.intention
     else if (clock.phase == Work and clock.running and has(ledger, work))
       ledger.pomos.get(work).intention
-    else if (fault == TypedLineIsSent and clock.phase == Work
-      and ledger.at == work and ledger.typedIn == work) ledger.intention
     else device.told
   }
 
@@ -124,7 +122,8 @@ module device {
   /// A row, from the socket or as the answer to this device's press.
   pure def receives(device: Device, held: NumberedRow, fault: Fault): Device = {
     pure val holding = { ...device, held: held }
-    if (held.row.revision <= device.held.row.revision) device
+    if (held.row.revision <= device.held.row.revision)
+      if (fault == LateRowAnswersToo) settles(device, held.row.press, fault) else device
     else if (device.own.contains(held.row.press)) settles(holding, held.row.press, fault)
     else shows(holding, placeOf(held))
   }
@@ -146,7 +145,7 @@ module device {
   /// The page opens and reaches the room. Its details go out straight away. The saved
   /// row still says how long a work phase ran that the room has no time for.
   pure def joins(device: Device, held: NumberedRow): Device = {
-    ...opensOn(device, placeOf(held), { ...held, ran: over(device.held.ran, held.ran) }),
+    ...opensOn(device, placeOf(held), { ...held, ran: merged(device.held.ran, held.ran) }),
     page: Live, owes: true, half: newHalf(device.half.micAllowed),
   }
 

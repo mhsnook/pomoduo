@@ -32,8 +32,9 @@ module scenarios {
     initWith(made).then(does("you", start)).then(minutePasses).then(does("you", skip))
 
   /// "Skip to break" under a minute in, and the request is lost.
-  run lostSkipEarly = init.then(does("you", start))
-    .then(press("you", skip)).then(requestFails("you")).then(minutePasses)
+  run lostSkipEarly = lostSkipWith(NoFault).then(minutePasses)
+  run lostSkipWith(made: Fault): bool = initWith(made).then(does("you", start))
+    .then(press("you", skip)).then(requestFails("you"))
 
   /// The same, a minute in. The rest of the work phase runs out.
   run lostSkipLater = init.then(does("you", start)).then(minutePasses)
@@ -129,7 +130,8 @@ module scenarios {
     .then(minutePasses)
 
   /// Two quick presses, and the answer to the second passes the row of the first.
-  run answersOutOfOrder = init
+  run answersOutOfOrder = answersOutOfOrderWith(NoFault)
+  run answersOutOfOrderWith(made: Fault): bool = initWith(made)
     .then(press("you", start)).then(press("you", skip))
     .then(roomAnswers("you")).then(roomAnswers("you"))
     .then(answerOvertakesFor("you", 2))
@@ -145,7 +147,8 @@ module scenarios {
     .then(answers("you", 1, SaidFinished)).then(typesNextIntention("you"))
 
   /// The card is left alone until work is on again.
-  run cardIgnored = cardIsUp.then(minutePasses).then(phaseEnds).then(minutePasses)
+  run cardIgnored = cardIgnoredWith(NoFault)
+  run cardIgnoredWith(made: Fault): bool = cardIsUpWith(made).then(minutePasses).then(phaseEnds).then(minutePasses)
 
   /// And then the pomo is answered from the ledger.
   run cardAnsweredLater = cardIgnored.then(answers("you", 1, SaidFinished))
@@ -157,7 +160,8 @@ module scenarios {
   run nextIntentionSent = nextIntentionTyped.then(tellsIntention("you"))
 
   /// The next work begins with a new intention.
-  run newIntentionInNextWork = cardIgnored.then(typesIntention("you"))
+  run newIntentionInNextWork = newIntentionInNextWorkWith(NoFault)
+  run newIntentionInNextWorkWith(made: Fault): bool = cardIgnoredWith(made).then(typesIntention("you"))
 
   /// Back into work from the break, a minute more, and the break again.
   run jumpBackAndOn = cardIsUp.then(does("you", nudge(-1))).then(minutePasses).then(phaseEnds)
@@ -274,8 +278,7 @@ module scenarios {
     .then(minutePasses).then(pageRollsOver("you"))
 
   /// Work is up and stopped with the next intention waiting, and "Start" is lost.
-  run lostStart = lostStartWith(NoFault)
-  run lostStartWith(made: Fault): bool = intoStoppedWorkWith(made)
+  run lostStart = intoStoppedWork
     .then(press("you", start)).then(requestFails("you"))
 
   /// A next intention typed with the connection gone. The friend pauses the break, and
@@ -288,11 +291,9 @@ module scenarios {
 
   /// A line typed in the intention box before the first "Start".
   run lineBeforeStart = init.then(typesIntention("you"))
-  run lineBeforeStartTold(made: Fault): bool =
-    initWith(made).then(typesIntention("you")).then(tellsIntention("you"))
 
   /// A line typed in the intention box while work is paused.
-  run lineWhilePaused(made: Fault): bool = initWith(made).then(does("you", start))
+  run lineWhilePaused = init.then(does("you", start))
     .then(minutePasses).then(does("you", pause)).then(typesIntention("you"))
 
   /// A line typed in the intention box while work runs and the connection is gone.
@@ -427,7 +428,7 @@ module scenarios {
   def minutesOn(id: str, pomo: int): int = workedOf(ledgerOf(id).get(pomo))
   /// The minutes the room has for each work phase.
   val minutesOf = minutes
-  def nextUpOf(id: str): int = upcoming(devices.get(id).ledger)
+  def nextUpOf(id: str): int = nextLine(devices.get(id).ledger)
   def ledgerOf(id: str): int -> Pomo = devices.get(id).ledger.pomos
   def nextIntentionOf(id: str): int = devices.get(id).ledger.nextIntention
   def friendSees(id: str): int = room.members.get(id).intention

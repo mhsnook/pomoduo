@@ -22,8 +22,7 @@ in_step="pressesAreAnswered devicesAgree"
 
 echo "smallProposed, withFailures, every run"
 quint verify instances.qnt --main smallProposed --step withFailures --backend tlc \
-  --invariants onePomoOpen filedStaysFiled ignoringChangesNothing ledgerFitsClock \
-  $pomos $in_step everyMinuteCounted --verbosity 1
+  --invariants $always $pomos $in_step everyMinuteCounted --verbosity 1
 
 runs proposedLively lively 3000 $always $pomos $in_step
 runs proposedAlone lively 3000 $always $pomos $in_step

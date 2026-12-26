@@ -334,10 +334,13 @@ open overnight files the morning's pomos under the new day:
 - A pomo that is carried on, resumed or reopened keeps its day.
 - 4am passing changes nothing by itself. Until a pomo opens, the side column
   shows the earlier day and its count.
-- When a day starts this way the intention is kept, because it may have been
-  typed that morning, and so is a next intention that becomes it. No pomo is
-  being asked about by then, and a jump back never asks about one from the
-  earlier day.
+- Decided: a reload on a new day blanks the intention, and a tab left open
+  across the day keeps it, because it may have been typed that morning. A next
+  intention that becomes the intention is kept the same way. So after a card
+  nobody answered, with no next intention typed, the first pomo of the new day
+  opens with the earlier day's intention.
+- No pomo is being asked about by the time a pomo opens, and a jump back never
+  asks about one from an earlier day.
 
 ## Keeping devices in step
 

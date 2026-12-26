@@ -5,7 +5,6 @@ import {
 	mondayOf,
 	nearestOnTask,
 	neighbourWeeks,
-	thisWeek,
 	weekDays,
 	weeksBetween,
 	weekTotals,
@@ -44,7 +43,8 @@ function week(monday: string, ...days: string[]): Pomo[] {
 	)
 }
 
-/** Wednesday 23 December 2026, in the week of Monday the 21st. */
+/** Wednesday, in the week of Monday the 21st. */
+const DAY = '2026-12-23'
 const NOW = new Date(2026, 11, 23, 12).getTime()
 
 const plain = week('2026-11-09', '25f 25m', '25f')
@@ -61,11 +61,6 @@ describe('weeks', () => {
 		expect(mondayOf('2026-12-27')).toBe('2026-12-21')
 		expect(mondayOf('2027-01-03')).toBe('2026-12-28')
 		expect(mondayOf('2026-03-01')).toBe('2026-02-23')
-	})
-
-	it('follow the 4am rollover', () => {
-		expect(thisWeek(new Date(2026, 11, 28, 3, 59).getTime())).toBe('2026-12-21')
-		expect(thisWeek(new Date(2026, 11, 28, 4, 0).getTime())).toBe('2026-12-28')
 	})
 
 	it('count apart across the clocks changing and the year ending', () => {
@@ -104,22 +99,22 @@ describe('neighbourWeeks', () => {
 	const pomos = [...plain, ...longerSecond]
 
 	it('turns to weeks with a pomo and to this one, passing over the empty ones', () => {
-		expect(neighbourWeeks(pomos, '2026-12-21', NOW)).toEqual({
+		expect(neighbourWeeks(pomos, '2026-12-21', DAY)).toEqual({
 			older: '2026-11-30',
 			newer: null,
 		})
-		expect(neighbourWeeks(pomos, '2026-11-30', NOW)).toEqual({
+		expect(neighbourWeeks(pomos, '2026-11-30', DAY)).toEqual({
 			older: '2026-11-09',
 			newer: '2026-12-21',
 		})
-		expect(neighbourWeeks(pomos, '2026-11-09', NOW).older).toBeNull()
+		expect(neighbourWeeks(pomos, '2026-11-09', DAY).older).toBeNull()
 	})
 	it('reaches a pomo filed under a day still to come', () => {
 		const ahead = week('2027-02-01', '25f')
-		expect(neighbourWeeks(ahead, '2026-12-21', NOW).newer).toBe('2027-02-01')
+		expect(neighbourWeeks(ahead, '2026-12-21', DAY).newer).toBe('2027-02-01')
 	})
 	it('has nowhere to go with no pomos', () => {
-		expect(neighbourWeeks([], '2026-12-21', NOW)).toEqual({ older: null, newer: null })
+		expect(neighbourWeeks([], '2026-12-21', DAY)).toEqual({ older: null, newer: null })
 	})
 })
 
@@ -161,12 +156,18 @@ describe('weekTotals', () => {
 
 describe('averageWeek', () => {
 	it('needs a complete week', () => {
-		expect(averageWeek([], NOW)).toBeNull()
-		expect(averageWeek(current, NOW)).toBeNull()
+		expect(averageWeek([], DAY, NOW)).toBeNull()
+		expect(averageWeek(current, DAY, NOW)).toBeNull()
+	})
+
+	it('does not count a week as complete while its Sunday is still being worked', () => {
+		const pomos = week('2026-12-14', '25f', '', '', '', '', '', '25f')
+		expect(averageWeek(pomos, '2026-12-20', NOW)).toBeNull()
+		expect(averageWeek(pomos, '2026-12-21', NOW)!.averaged).toEqual(['2026-12-14'])
 	})
 
 	it('takes a single pomo ever once its week is over', () => {
-		const average = averageWeek(week('2026-12-14', '', '', '25m'), NOW)!
+		const average = averageWeek(week('2026-12-14', '', '', '25m'), DAY, NOW)!
 		expect(average.averaged).toEqual(['2026-12-14'])
 		expect(average.leftOut).toBeNull()
 		expect(average.days[2]).toEqual({
@@ -207,7 +208,7 @@ describe('averageWeek', () => {
 	]
 
 	it('averages the last six complete weeks less the most unusual, and not this one', () => {
-		const average = averageWeek([...six, ...current], NOW)!
+		const average = averageWeek([...six, ...current], DAY, NOW)!
 		expect(average.leftOut).toBe('2026-12-07')
 		expect(average.averaged).toEqual([
 			'2026-11-09',
@@ -240,11 +241,13 @@ describe('averageWeek', () => {
 
 	it('looks no further back than six complete weeks', () => {
 		const seventh = week('2026-11-02', '90b 90b 90b')
-		expect(averageWeek([...seventh, ...six], NOW)).toEqual(averageWeek(six, NOW))
+		expect(averageWeek([...seventh, ...six], DAY, NOW)).toEqual(
+			averageWeek(six, DAY, NOW),
+		)
 	})
 
 	it('leaves none out of exactly three', () => {
-		const average = averageWeek([...plain, ...alsoPlain, ...tuesdayOff], NOW)!
+		const average = averageWeek([...plain, ...alsoPlain, ...tuesdayOff], DAY, NOW)!
 		expect(average.averaged).toHaveLength(3)
 		expect(average.leftOut).toBeNull()
 		expect(average.days[0].places.map((p) => p.weeks)).toEqual([3, 2])
@@ -259,7 +262,7 @@ describe('averageWeek', () => {
 	 */
 	it('leaves one out of exactly four: here, the week with the day off', () => {
 		const four = [...plain, ...alsoPlain, ...tuesdayOff, ...longerSecond]
-		const average = averageWeek(four, NOW)!
+		const average = averageWeek(four, DAY, NOW)!
 		expect(average.leftOut).toBe('2026-11-23')
 		expect(average.averaged).toEqual(['2026-11-09', '2026-11-16', '2026-11-30'])
 		expect(average.days[1].places[0].weeks).toBe(3)
@@ -269,6 +272,7 @@ describe('averageWeek', () => {
 		const same = ['2026-11-23', '2026-11-30', '2026-12-07', '2026-12-14']
 		const average = averageWeek(
 			same.flatMap((monday) => week(monday, '25f 17m', '', '25b')),
+			DAY,
 			NOW,
 		)!
 		expect(average.leftOut).toBe('2026-12-14')
@@ -282,6 +286,7 @@ describe('averageWeek', () => {
 				...week('2026-12-07', '25 25', '25 32'),
 				...week('2026-12-14', '25 25', '25 25'),
 			],
+			DAY,
 			NOW,
 		)!
 		expect(average.leftOut).toBe('2026-12-07')
@@ -289,10 +294,10 @@ describe('averageWeek', () => {
 
 	it('picks the most unusual by time alone, whatever was answered', () => {
 		const unanswered = six.map((p) => ({ ...p, onTask: undefined }))
-		expect(averageWeek(unanswered, NOW)!.leftOut).toBe('2026-12-07')
+		expect(averageWeek(unanswered, DAY, NOW)!.leftOut).toBe('2026-12-07')
 		const barely = plain.map((p) => ({ ...p, onTask: 'barely' as const }))
 		const mixed = [...barely, ...six.slice(plain.length)]
-		expect(averageWeek(mixed, NOW)!.leftOut).toBe('2026-12-07')
+		expect(averageWeek(mixed, DAY, NOW)!.leftOut).toBe('2026-12-07')
 	})
 
 	it('counts every pomo of a very long day, past the tenth too', () => {
@@ -304,11 +309,13 @@ describe('averageWeek', () => {
 				...week('2026-12-07', ten),
 				...week('2026-12-14', ten),
 			],
+			DAY,
 			NOW,
 		)!
 		expect(average.leftOut).toBe('2026-11-30')
 		const all = averageWeek(
 			[...week('2026-12-07', ten), ...week('2026-12-14', `${ten} 25 25`)],
+			DAY,
 			NOW,
 		)!
 		expect(all.days[0].places).toHaveLength(12)
@@ -321,7 +328,7 @@ describe('averageWeek', () => {
 			onTask: undefined,
 			confirmed: true,
 		}))
-		const { days } = averageWeek(old, NOW)!
+		const { days } = averageWeek(old, DAY, NOW)!
 		expect(days[0].places).toEqual([
 			{ weeks: 2, minutes: 25, answers: 0, onTask: null },
 			{ weeks: 2, minutes: 25, answers: 0, onTask: null },
@@ -331,7 +338,7 @@ describe('averageWeek', () => {
 	it('passes over weeks with no pomos and counts them', () => {
 		// the weeks of 30 November and 7 December are empty
 		const gapped = [...plain, ...alsoPlain, ...tuesdayOff, ...shortMonday]
-		const average = averageWeek(gapped, NOW)!
+		const average = averageWeek(gapped, DAY, NOW)!
 		expect([...average.averaged, average.leftOut].sort()).toEqual([
 			'2026-11-09',
 			'2026-11-16',
@@ -343,7 +350,7 @@ describe('averageWeek', () => {
 
 	it('counts the empty weeks since the last one with a pomo too', () => {
 		// 23 November to 14 December: four empty weeks
-		expect(averageWeek([...plain, ...alsoPlain], NOW)!.skippedWeeks).toBe(4)
+		expect(averageWeek([...plain, ...alsoPlain], DAY, NOW)!.skippedWeeks).toBe(4)
 	})
 
 	it('lines weekdays up across a year end', () => {
@@ -354,6 +361,7 @@ describe('averageWeek', () => {
 				...week('2026-12-28', '', '', '', '', '30m'),
 				...week('2027-01-04', '', '', '', '', '40b'),
 			],
+			'2027-01-13',
 			inJanuary,
 		)!
 		expect(average.averaged).toEqual(['2026-12-21', '2026-12-28', '2027-01-04'])

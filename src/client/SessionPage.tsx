@@ -567,7 +567,15 @@ function Session({
 						</div>
 					</header>
 
-					{showHistory && <History pomos={pomos} onEdit={setEditing} />}
+					{showHistory && (
+						<History
+							pomos={pomos}
+							ledgerDay={day}
+							joined={ledgerReady}
+							workMs={clock.durations.work}
+							onEdit={setEditing}
+						/>
+					)}
 
 					{!isBreak && (
 						<div hidden={showHistory} className="w-full max-w-[640px]">

@@ -2,7 +2,7 @@
  * The ledger as the History views read it: one week, or an average of several.
  * Weeks run Monday to Sunday, in work days, and are named by their Monday.
  */
-import { byStart, type OnTask, type Pomo, workDayOf, workedOf } from './ledger'
+import { byStart, type OnTask, type Pomo, workedOf } from './ledger'
 
 /** The most weeks the average looks at, and the fewest it leaves one out of. */
 const AVERAGED_WEEKS = 6
@@ -36,9 +36,6 @@ export const sundayOf = (monday: string) => addDays(monday, 6)
 export const weeksBetween = (from: string, to: string) =>
 	Math.round((utcOf(to) - utcOf(from)) / (7 * DAY_MS))
 
-/** The week `now` falls in. */
-export const thisWeek = (now: number) => mondayOf(workDayOf(new Date(now)))
-
 export const minutesWorked = (pomo: Pomo, now: number) =>
 	Math.max(0, Math.round(workedOf(pomo, now) / 60_000))
 
@@ -57,10 +54,10 @@ const weeksWithPomos = (pomos: Pomo[]) =>
 
 /**
  * The weeks either side of `monday` worth turning to: those with a pomo, and
- * this week. Null when there is none that way.
+ * the week of `day`, the one being worked on. Null when there is none that way.
  */
-export function neighbourWeeks(pomos: Pomo[], monday: string, now: number) {
-	const weeks = [...new Set([...weeksWithPomos(pomos), thisWeek(now)])].sort()
+export function neighbourWeeks(pomos: Pomo[], monday: string, day: string) {
+	const weeks = [...new Set([...weeksWithPomos(pomos), mondayOf(day)])].sort()
 	return {
 		older: weeks.findLast((week) => week < monday) ?? null,
 		newer: weeks.find((week) => week > monday) ?? null,
@@ -117,7 +114,7 @@ export type AverageWeek = {
 	averaged: string[]
 	/** The most unusual week, or null when there are too few to leave one out. */
 	leftOut: string | null
-	/** Weeks passed over, from the oldest one looked at until now, for having no pomos. */
+	/** Weeks passed over, from the oldest one looked at to this one, for having no pomos. */
 	skippedWeeks: number
 	/** The mean Monday to Friday, days off counted as none. */
 	workingDay: { pomos: number; minutes: number }
@@ -125,10 +122,10 @@ export type AverageWeek = {
 
 const mean = (numbers: number[]) => numbers.reduce((a, b) => a + b, 0) / numbers.length
 
-/** Which weeks the average looks at: the last six over by now that hold a pomo. Oldest first. */
-const weeksToAverage = (pomos: Pomo[], now: number) =>
+/** Which weeks the average looks at: the last six before the week of `day` that hold a pomo. Oldest first. */
+const weeksToAverage = (pomos: Pomo[], day: string) =>
 	weeksWithPomos(pomos)
-		.filter((week) => week < thisWeek(now))
+		.filter((week) => week < mondayOf(day))
 		.slice(-AVERAGED_WEEKS)
 
 /** What a pomo weighs when weeks are compared: time only, so no answer is ever guessed. */
@@ -157,10 +154,11 @@ function mostUnusual(weeks: WeekDay[][], now: number): number {
 
 /**
  * The last six complete weeks that hold a pomo, less the most unusual, lined up
- * by weekday and by place in the day. Null without a complete week.
+ * by weekday and by place in the day. The week of `day`, the one being worked
+ * on, is not complete. Null without a complete week.
  */
-export function averageWeek(pomos: Pomo[], now: number): AverageWeek | null {
-	const lookedAt = weeksToAverage(pomos, now)
+export function averageWeek(pomos: Pomo[], day: string, now: number): AverageWeek | null {
+	const lookedAt = weeksToAverage(pomos, day)
 	if (lookedAt.length === 0) return null
 	const weeks = lookedAt.map((monday) => weekDays(pomos, monday))
 	const odd = lookedAt.length < LEAVE_OUT_FROM ? null : mostUnusual(weeks, now)
@@ -191,7 +189,7 @@ export function averageWeek(pomos: Pomo[], now: number): AverageWeek | null {
 		days,
 		averaged: lookedAt.filter((_, w) => w !== odd),
 		leftOut: odd === null ? null : lookedAt[odd],
-		skippedWeeks: weeksBetween(lookedAt[0], thisWeek(now)) - lookedAt.length,
+		skippedWeeks: weeksBetween(lookedAt[0], mondayOf(day)) - lookedAt.length,
 		workingDay: {
 			pomos: pomosFiled / kept.length / WORKING_DAYS,
 			minutes: mean(workingDays.map((day) => day.minutes)),

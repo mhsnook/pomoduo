@@ -299,7 +299,9 @@ Invariants:
 ### Looking back
 
 `src/client/lib/history.ts` turns the pomos into the two History views, as pure
-functions of the pomos and the time. They read only what this device saved.
+functions of the pomos and the time. They read only what this device saved. Until
+the page has joined the room, a pomo that a closed tab left open is shown ending
+at its full length at most.
 Weeks run Monday to Sunday, in work days.
 
 **Week.** A column per day and a block per pomo: its height is the time worked,
@@ -312,7 +314,8 @@ listed below with their times and answers.
 day, so every first pomo of a Monday is taken together:
 
 - It looks at the last six complete weeks that have a pomo. This week is never
-  one of them. A week with no pomos is passed over, and the page says how many
+  one of them, and a late night past 4am is still in the week of the day being
+  worked on. A week with no pomos is passed over, and the page says how many
   were. The first week counts once it is over, whatever day it started on.
 - With four or more, it leaves out the most unusual one. Each pomo's minutes are
   compared with the mean of the other weeks' minutes at the same weekday and

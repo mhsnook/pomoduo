@@ -8,18 +8,25 @@ import {
 	type AverageWeek,
 	averageWeek,
 	minutesWorked,
+	mondayOf,
 	nearestOnTask,
 	neighbourWeeks,
 	ON_TASK_WORDS,
 	sundayOf,
-	thisWeek,
 	type WeekDay,
 	weekDays,
 	WEEKDAYS,
 	weeksBetween,
 	weekTotals,
 } from '../lib/history'
-import { formatDuration, type OnTask, type Pomo, workDayOf } from '../lib/ledger'
+import {
+	closeAbandoned,
+	formatDuration,
+	type OnTask,
+	type Pomo,
+	resolveDay,
+	workDayOf,
+} from '../lib/ledger'
 import { fmtDays, fmtTime } from './time'
 
 type Mode = 'week' | 'average'
@@ -74,10 +81,18 @@ const spanOf = (pomo: Pomo) =>
 const taskOf = (pomo: Pomo) => pomo.intention || 'No task'
 
 export function History({
-	pomos,
+	pomos: saved,
+	ledgerDay,
+	joined,
+	workMs,
 	onEdit,
 }: {
 	pomos: Pomo[]
+	/** The work day the ledger files under. */
+	ledgerDay: string
+	/** Whether the ledger has caught up with the session's clock. */
+	joined: boolean
+	workMs: number
 	onEdit: (pomo: Pomo) => void
 }) {
 	// a pomo in progress keeps growing, and the day can turn, while this is open
@@ -87,11 +102,14 @@ export function History({
 		return () => clearInterval(id)
 	}, [])
 
-	const today = workDayOf(new Date(now))
+	// until the ledger catches up, a pomo that a closed tab left open would count up to now
+	const pomos = joined ? saved : closeAbandoned(saved, workMs, false, now)
+	// a late night past 4am is still in its own day's week
+	const day = resolveDay(ledgerDay, pomos, now)
 	const [mode, setMode] = useState<Mode>('week')
-	const [monday, setMonday] = useState(() => thisWeek(now))
+	const [monday, setMonday] = useState(() => mondayOf(day))
 	const [weekday, setWeekday] = useState(() =>
-		weekDays([], thisWeek(now)).findIndex(({ day }) => day === today),
+		weekDays([], mondayOf(day)).findIndex((d) => d.day === day),
 	)
 
 	const modeSwitch = (
@@ -130,6 +148,7 @@ export function History({
 					pomos={pomos}
 					monday={monday}
 					weekday={weekday}
+					day={day}
 					now={now}
 					onWeek={setMonday}
 					onWeekday={setWeekday}
@@ -138,7 +157,7 @@ export function History({
 				/>
 			) : (
 				<AverageView
-					average={averageWeek(pomos, now)}
+					average={averageWeek(pomos, day, now)}
 					weekday={weekday}
 					now={now}
 					onWeekday={setWeekday}
@@ -153,6 +172,7 @@ function WeekView({
 	pomos,
 	monday,
 	weekday,
+	day,
 	now,
 	onWeek,
 	onWeekday,
@@ -162,6 +182,8 @@ function WeekView({
 	pomos: Pomo[]
 	monday: string
 	weekday: number
+	/** The work day being worked on. */
+	day: string
 	now: number
 	onWeek: (monday: string) => void
 	onWeekday: (weekday: number) => void
@@ -170,10 +192,10 @@ function WeekView({
 }) {
 	const today = workDayOf(new Date(now))
 	const week = weekDays(pomos, monday)
-	const { older, newer } = neighbourWeeks(pomos, monday, now)
+	const { older, newer } = neighbourWeeks(pomos, monday, day)
 	const shown = week[weekday]
-	const edit = (day: number, pomo: Pomo) => {
-		onWeekday(day)
+	const edit = (d: number, pomo: Pomo) => {
+		onWeekday(d)
 		onEdit(pomo)
 	}
 
@@ -181,7 +203,7 @@ function WeekView({
 		<>
 			<ViewHeading
 				title={capitalized(
-					relativeWeeks.format(weeksBetween(thisWeek(now), monday), 'week'),
+					relativeWeeks.format(weeksBetween(mondayOf(day), monday), 'week'),
 				)}
 				summary={summaryOf(week, now)}
 			>
@@ -208,11 +230,11 @@ function WeekView({
 			<DayChart
 				weekday={weekday}
 				onWeekday={onWeekday}
-				columns={week.map(({ day, pomos: filed }, d) => ({
+				columns={week.map(({ day: filedDay, pomos: filed }, d) => ({
 					name:
-						day === today
+						filedDay === today
 							? 'Today'
-							: `${WEEKDAYS[d].slice(0, 3)} ${Number(day.slice(8))}`,
+							: `${WEEKDAYS[d].slice(0, 3)} ${Number(filedDay.slice(8))}`,
 					time: filed.length ? formatDuration(dayMinutes(filed, now)) : '',
 					blocks: filed.map((pomo) => ({
 						id: pomo.id,

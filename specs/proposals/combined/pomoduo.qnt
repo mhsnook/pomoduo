@@ -93,7 +93,7 @@ module pomoduo {
       room' = start,
       number' = 1,
       devices' = DEVICES.mapBy(id =>
-        { ...joins(newDevice(LENGTHS, false), { row: start.row, work: 1 }, made), owes: false }),
+        { ...joins(newDevice(LENGTHS, false), { row: start.row, work: 1 }), owes: false }),
       truths' = DEVICES.mapBy(_ => { ran: Map(), drafts: Set(), waiting: Map(), filed: Set() }),
       spent' = { minutes: 0, presses: 0, lines: 0, answers: 0, troubles: 0 },
     }
@@ -257,18 +257,19 @@ module pomoduo {
     }
   }
 
-  /// The intention goes out 400 ms after it changes, once, whether or not it gets
-  /// there. The model takes whatever was on its way to have arrived by then.
-  def aboutToTell(device: Device): bool = device.page == Live and device.owes
+  /// The device tells the room its intention when what it `sends` is not what it sent
+  /// last, and on joining. It may be at any moment, with presses unanswered and rows
+  /// on their way.
+  def aboutToTell(device: Device): bool =
+    device.page == Live and device.online
+      and (device.owes or sends(device, mistake) != device.told)
   action tellsIntention(id: str): bool = {
     val device = devices.get(id)
+    val line = sends(device, mistake)
     all {
       aboutToTell(device),
-      device.online implies isSettled(id),
-      device.requests == [],
-      moves(
-        if (device.online) roomHearsIntention(room, id, device.ledger.intention) else room,
-        devices.put(id, { ...device, owes: false }), [], spent),
+      moves(roomHearsIntention(room, id, line),
+        devices.put(id, { ...device, told: line, owes: false }), [], spent),
     }
   }
 
@@ -279,7 +280,7 @@ module pomoduo {
       device.page != Shut,
       device.shown.phase == Work,
       spent.lines < BUDGET.lines,
-      deviceMoves(id, withLedger(device, typedIntention(device.ledger, spent.lines + 1, device.work)),
+      deviceMoves(id, { ...device, ledger: typedIntention(device.ledger, spent.lines + 1) },
         { ...spent, lines: spent.lines + 1 }),
     }
   }
@@ -300,7 +301,8 @@ module pomoduo {
     devices.get(id).page != Shut,
     isClosed(devices.get(id).ledger, pomo),
     spent.answers < BUDGET.answers,
-    deviceMoves(id, withLedger(devices.get(id), answered(devices.get(id).ledger, pomo, answer)),
+    deviceMoves(id, { ...devices.get(id),
+        ledger: answered(devices.get(id).ledger, pomo, answer) },
       { ...spent, answers: spent.answers + 1 }),
   }
 
@@ -374,7 +376,7 @@ module pomoduo {
     all {
       device.page == Shut,
       moves(if (device.online) roomOpens(room, id) else room,
-        devices.put(id, if (device.online) joins(device, { row: room.row, work: number }, mistake)
+        devices.put(id, if (device.online) joins(device, { row: room.row, work: number })
           else waits(device, votes, mistake)), [], spent),
     }
   }
@@ -536,7 +538,7 @@ module pomoduo {
     val device = devices.get(id)
     device.page != Shut implies and {
       device.ledger
-        == reconciled(device.ledger, device.shown, device.work, AsItHappens, false),
+        == reconciled(device.ledger, device.shown, device.work, AsItHappens),
       device.shown.phase == Break implies openIds(device.ledger) == Set(),
       (device.shown.phase == Work and device.shown.running) implies and {
         openIds(device.ledger) == Set(device.work),

@@ -36,6 +36,9 @@ module ledger {
     intention: int,
     // the line typed under "Next up", for the pomo after
     nextIntention: int,
+    // For the variant `TypedLineIsSent` only: the work phase that the line in the
+    // intention box was typed in, or 0.
+    typedIn: int,
     // For checking only: what the person last pressed for each pomo.
     pressed: int -> Finished,
   }
@@ -45,7 +48,8 @@ module ledger {
   type Seen = AsItHappens | CatchingUp(int)
 
   pure val emptyLedger: Ledger = 
-    { pomos: Map(), at: 1, intention: 0, nextIntention: 0, pressed: Map() }
+    { pomos: Map(), at: 1, intention: 0, nextIntention: 0,
+      typedIn: 0, pressed: Map() }
 
   /// A pomo under a minute is dropped when work ends.
   pure val MIN_POMO = 1
@@ -111,6 +115,7 @@ module ledger {
     {
       ...ledger,
       at: work,
+      typedIn: 0,
       intention: line,
       nextIntention:
         if (has(ledger, ledger.at) or ledger.intention == line) ledger.nextIntention
@@ -145,21 +150,14 @@ module ledger {
   }
 
   /// The whole of it: the ledger for this clock in this work phase, or in the
-  /// break after it. The intention moves on once work runs, so a next intention
-  /// waits while work is up and has not started. `eager` is a mistake, for the
-  /// tests: the intention does not wait.
-  pure def reconciled(
-    ledger: Ledger, clock: Clock, work: int, seen: Seen, eager: bool
-  ): Ledger = {
+  /// break after it.
+  pure def reconciled(ledger: Ledger, clock: Clock, work: int, seen: Seen): Ledger = {
     pure val inWork = clock.phase == Work
     pure val closed = closedBut(ledger, if (inWork) work else 0, clock.lengths, seen)
     pure val placed = if (work < closed.at) putBack(closed, work) else closed
     if (not(inWork)) placed
-    else {
-      pure val moved =
-        if (work > placed.at and (clock.running or eager)) movedOn(placed, work) else placed
-      if (moved.at == work) takenUp(moved, work, clock.running, seen) else moved
-    }
+    else takenUp(if (work > placed.at) movedOn(placed, work) else placed,
+      work, clock.running, seen)
   }
 
   /// "Did you finish?" answered on any closed pomo. Nothing else changes an answer.
@@ -172,13 +170,11 @@ module ledger {
   pure def pressedOn(ledger: Ledger, id: int): Finished =
     if (ledger.pressed.keys().contains(id)) ledger.pressed.get(id) else NotAnswered
 
-  /// A line typed in the intention box, in this work phase. It takes the place of
-  /// a next intention that was waiting for the work to start.
-  pure def typedIntention(ledger: Ledger, line: int, work: int): Ledger = {
+  /// A line typed in the intention box, in this work phase.
+  pure def typedIntention(ledger: Ledger, line: int): Ledger = {
     ...ledger,
-    at: work,
     intention: line,
-    nextIntention: if (work != ledger.at) 0 else ledger.nextIntention,
+    typedIn: ledger.at,
     pomos: ledger.pomos.keys().mapBy(id => {
       pure val pomo = ledger.pomos.get(id)
       if (pomo.open) { ...pomo, intention: line } else pomo

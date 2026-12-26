@@ -73,14 +73,21 @@ module scenarios {
 
   /// A next intention typed, and the stopped clock made shorter past its end. Work
   /// is up and has not started. As built the page then tells the room its intention.
-  /// Here it has not changed, so there is nothing to tell: `intoStoppedWorkTold`.
-  run intoStoppedWork = cardIsUp.then(typesNextIntention("you"))
+  /// Here it has nothing to tell, so `intoStoppedWorkTold` cannot run.
+  run intoStoppedWork = intoStoppedWorkWith(NoFault)
+  run intoStoppedWorkWith(made: Fault): bool = cardIsUpWith(made)
+    .then(typesNextIntention("you"))
     .then(does("you", pause)).then(does("you", stretch(-1)))
-  run intoStoppedWorkTold = intoStoppedWork.then(tellsIntention("you"))
+  run intoStoppedWorkTold(made: Fault): bool =
+    intoStoppedWorkWith(made).then(tellsIntention("you"))
 
-  /// A next intention typed, and "Back to work" is lost.
+  /// A next intention typed, and "Back to work" is lost. As built it is told then, and
+  /// here there is nothing to tell.
   run lostBackToWork = cardIsUp.then(typesNextIntention("you"))
-    .then(press("you", skip)).then(requestFails("you")).then(tellsIntention("you"))
+    .then(press("you", skip)).then(requestFails("you"))
+  /// The same, with the press not answered yet.
+  run unansweredBackToWork(made: Fault): bool = cardIsUpWith(made)
+    .then(typesNextIntention("you")).then(press("you", skip))
 
   /// The page closed in work and opened in the break, and someone jumps back.
   run jumpBackAfterReload = init.then(does("you", start)).then(minutePasses)
@@ -188,14 +195,19 @@ module scenarios {
 
   /// A line typed in the intention box while it waits.
   run typesInStoppedWork = intoStoppedWork.then(typesIntention("you"))
-    .then(tellsIntention("you")).then(does("you", start)).then(minutePasses)
+    .then(does("you", start)).then(tellsIntention("you")).then(minutePasses)
 
   /// A next intention typed, and the friend presses "Back to work" and "Skip to
   /// break" at once. The room has left the second work phase before you hear of it.
   run workOverBeforeItIsHeard = cardIsUp.then(typesNextIntention("you"))
     .then(press("friend", skip)).then(press("friend", skip))
     .then(roomAnswers("friend")).then(roomAnswers("friend"))
-    .then(bothHear).then(bothHear).then(tellsIntention("you"))
+    .then(bothHear).then(bothHear)
+  /// The same, and the intention is told between the two rows.
+  run workOverAsItIsTold = cardIsUp.then(typesNextIntention("you"))
+    .then(press("friend", skip)).then(press("friend", skip))
+    .then(roomAnswers("friend")).then(roomAnswers("friend"))
+    .then(bothHear).then(tellsIntention("you")).then(bothHear)
 
   /// The answer to one press is never counted, and later both press "Skip to
   /// break" at once.
@@ -253,6 +265,28 @@ module scenarios {
     .then(closesPage("you")).then(losesConnection("you")).then(opensPage("you"))
     .then(minutePasses).then(pageRollsOver("you"))
 
+  /// Work is up and stopped with the next intention waiting, and "Start" is lost.
+  run lostStart = lostStartWith(NoFault)
+  run lostStartWith(made: Fault): bool = intoStoppedWorkWith(made)
+    .then(press("you", start)).then(requestFails("you"))
+
+  /// A next intention typed with the connection gone. The friend pauses the break, and
+  /// your page goes on into work alone. Then the connection is back.
+  run backAheadOfTheRoom = backAheadOfTheRoomWith(NoFault)
+  run backAheadOfTheRoomWith(made: Fault): bool = cardIsUpWith(made)
+    .then(losesConnection("you")).then(typesNextIntention("you"))
+    .then(press("friend", pause)).then(roomAnswers("friend")).then(rowArrives("friend"))
+    .then(minutePasses).then(pageRollsOver("you")).then(regainsConnection("you"))
+
+  /// A line typed in the intention box before the first "Start".
+  run lineBeforeStart = init.then(typesIntention("you"))
+  run lineBeforeStartTold(made: Fault): bool =
+    initWith(made).then(typesIntention("you")).then(tellsIntention("you"))
+
+  /// A line typed in the intention box while work runs and the connection is gone.
+  run lineWithNoConnection = init.then(does("you", start)).then(losesConnection("you"))
+    .then(typesIntention("you")).then(minutePasses).then(regainsConnection("you"))
+
   // What a run comes to, for the tests to expect.
 
   /// Two of these say nothing until everything has arrived and no phase is due to
@@ -289,6 +323,8 @@ module scenarios {
   def ledgerOf(id: str): int -> Pomo = devices.get(id).ledger.pomos
   def nextIntentionOf(id: str): int = devices.get(id).ledger.nextIntention
   def friendSees(id: str): int = room.members.get(id).intention
-  /// The page has nothing to tell the room, so it cannot.
-  action tellsNothing(id: str): bool = tellsIntention(id).fail()
+  def intentionBox(id: str): int = devices.get(id).ledger.intention
+  action tells(id: str): bool = tellsIntention(id)
+  action hears(id: str): bool = rowArrives(id)
+  def hasNothingToTell(id: str): bool = not(aboutToTell(devices.get(id)))
 }

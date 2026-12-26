@@ -1,12 +1,12 @@
 /// The proposal at the sizes `specs/instances.qnt` uses for random runs, for
-/// `check-fully.sh`.
+/// `check-random.sh`.
 module proposed {
   import clock.* from "../../clock"
   import work.* from "./work"
   import device.* from "./device"
   import pomoduo(
     DEVICES = Set("you", "friend"), OTHERS = Set(), LENGTHS = { work: 2, rest: 1 },
-    TAKING_TURNS = false, FAULT = NoFault, COUNT = ByNumber,
+    TAKING_TURNS = false,
     BUDGET = { minutes: 6, presses: 4, lines: 3, answers: 2, troubles: 2 }
   ).* from "./pomoduo"
 }
@@ -17,7 +17,7 @@ module proposedAlone {
   import device.* from "./device"
   import pomoduo(
     DEVICES = Set("you"), OTHERS = Set(), LENGTHS = { work: 2, rest: 1 },
-    TAKING_TURNS = false, FAULT = NoFault, COUNT = ByNumber,
+    TAKING_TURNS = false,
     BUDGET = { minutes: 6, presses: 4, lines: 3, answers: 2, troubles: 2 }
   ).* from "./pomoduo"
 }
@@ -29,7 +29,7 @@ module smallProposed {
   import device.* from "./device"
   import pomoduo(
     DEVICES = Set("you"), OTHERS = Set("friend"), LENGTHS = { work: 2, rest: 1 },
-    TAKING_TURNS = false, FAULT = NoFault, COUNT = ByNumber,
+    TAKING_TURNS = false,
     BUDGET = { minutes: 3, presses: 2, lines: 0, answers: 0, troubles: 1 }
   ).* from "./pomoduo"
 }

@@ -41,20 +41,56 @@ module combinedTest {
     ledgerOf("you").keys() == Set(1, 2), not(theLedgerIsBehindTheClock),
   })
 
-  // Promise 1
+  // Promise 1, and rule 4: what is sent is worked out from the room's row
 
-  run theNextIntentionWaitsInStoppedWorkTest = intoStoppedWork.expect(and {
-    not(aFriendSeesTheNextIntention), nextIntentionOf("you") == 1,
-  })
-  run thereIsNothingToTellInStoppedWorkTest = intoStoppedWork.then(tellsNothing("you"))
-  run aFailedBackToWorkPutsTheNextIntentionBackTest = lostBackToWork.expect(and {
-    not(aFriendSeesTheNextIntention), nextIntentionOf("you") == 1,
-  })
-  /// The work it was for ran for no time, and by the as-built check the line is
-  /// still a next intention. The room had been in that work phase all the same.
-  run aFriendSeesTheLineOfWorkThatWasSkippedTest = workOverBeforeItIsHeard.expect(and {
+  run nothingIsToldInStoppedWorkTest =
+    intoStoppedWork.expect(and {
+    hasNothingToTell("you"), not(aFriendSeesTheNextIntention), friendSees("you") == 0,
+      intentionBox("you") == 1,
+    })
+  run aFailedStartTellsNothingTest = lostStart.expect(hasNothingToTell("you"))
+  run aFailedBackToWorkTellsNothingTest = lostBackToWork.expect(and {
+    hasNothingToTell("you"), not(aFriendSeesTheNextIntention), nextIntentionOf("you") == 1 })
+  run anUnansweredBackToWorkTellsNothingTest =
+    unansweredBackToWork(NoFault).expect(hasNothingToTell("you"))
+  run aReconnectAheadOfTheRoomTellsNothingTest =
+    backAheadOfTheRoom.expect(hasNothingToTell("you")).then(hears("you"))
+    .expect(and {
+    hasNothingToTell("you"), not(aFriendSeesTheNextIntention), nextIntentionOf("you") == 1,
+    })
+  /// The work it was for is over before your page is up to date, so nothing is sent.
+  /// The line stays for the next work.
+  run workThatWasSkippedTellsNothingTest = workOverBeforeItIsHeard.expect(and {
+    hasNothingToTell("you"), not(aFriendSeesTheNextIntention), friendSees("you") == 0, nextUpOf("you") == 1,
+    })
+  /// Told between the two rows, it is seen. The room had been in that work phase.
+  run aLineToldAsItsWorkIsSkippedIsSeenTest = workOverAsItIsTold.expect(and {
     aFriendSeesTheNextIntention, not(aFriendSeesALineAhead), friendSees("you") == 1,
   })
+  run theNextIntentionIsTakenOnTheStartTest = startsStoppedWork.expect(and {
+    ledgerOf("you").get(2).intention == 1, nextIntentionOf("you") == 0, friendSees("you") == 1,
+  })
+  run aLineTypedInStoppedWorkIsKeptTest = typesInStoppedWork.expect(and {
+    ledgerOf("you").get(2).intention == 2, friendSees("you") == 2,
+    not(aFriendSeesTheNextIntention),
+  })
+  /// New here: a friend does not see it until the work starts.
+  run aLineTypedBeforeTheStartWaitsTest = lineBeforeStart.expect(hasNothingToTell("you"))
+    .then(does("you", start)).then(tells("you")).expect(friendSees("you") == 1)
+  /// As built it is never sent.
+  run aLineTypedWithNoConnectionIsToldLaterTest = lineWithNoConnection
+    .then(tells("you")).expect(friendSees("you") == 1)
+
+  // The wider rule, which tells a line typed before the start and nothing else
+
+  run theWiderRuleTellsALineBeforeTheStartTest =
+    lineBeforeStartTold(TypedLineIsSent).expect(and {
+      friendSees("you") == 1, not(aFriendSeesTheNextIntention),
+    })
+  run theWiderRuleTellsNothingInStoppedWorkTest =
+    intoStoppedWorkWith(TypedLineIsSent).expect(hasNothingToTell("you"))
+  run theWiderRuleTellsNothingAfterAFailedStartTest =
+    lostStartWith(TypedLineIsSent).expect(hasNothingToTell("you"))
 
   // Promises 4, 5 and 6
 
@@ -82,14 +118,6 @@ module combinedTest {
 
   run goingBackPastAnUnusedWorkReopensThePomoTest = backPastAnUnusedWork.then(phaseEnds).expect(and {
     promise3Holds, ledgerOf("you").keys() == Set(1),
-  })
-  /// The next intention becomes the intention, and reaches the room, on the start.
-  run theNextIntentionIsTakenOnTheStartTest = startsStoppedWork.expect(and {
-    ledgerOf("you").get(2).intention == 1, nextIntentionOf("you") == 0, friendSees("you") == 1,
-  })
-  run aLineTypedInStoppedWorkIsKeptTest = typesInStoppedWork.expect(and {
-    ledgerOf("you").get(2).intention == 2, friendSees("you") == 2,
-    not(aFriendSeesTheNextIntention),
   })
   /// The page goes on with its own clock, behind the room's, until a reload. The
   /// number is on a row that it holds and does not show.
@@ -145,4 +173,10 @@ module combinedTest {
   run reopeningClearsAnswersTest =
     answeredThenBackAndOnWith(ReopeningClearsAnswers).expect(anAnswerIsTaken)
   run rowIsNotSavedTest = reloadWithNoConnectionWith(RowIsNotSaved).expect(theCardIsGone)
+  run intentionIsSentAtOnceTest =
+    unansweredBackToWork(IntentionIsSentAtOnce).then(tells("you")).expect(aFriendSeesALineAhead)
+  run intentionIsSentAtOnceInStoppedWorkTest =
+    intoStoppedWorkTold(IntentionIsSentAtOnce).expect(aFriendSeesALineAhead)
+  run intentionIsSentAtOnceOnReconnectTest = backAheadOfTheRoomWith(IntentionIsSentAtOnce)
+    .then(tells("you")).expect(aFriendSeesALineAhead)
 }

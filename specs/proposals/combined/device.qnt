@@ -15,12 +15,15 @@ module device {
     | WrongNumbering(Numbering)
     // The clock goes to the room's version and the ledger is left as it was.
     | AnswerSkipsTheLedger
-    // The next intention becomes the intention before work has started.
-    | IntentionDoesNotWait
     // Rule 2: a jump back into work clears the answers of its pomo, as built.
     | ReopeningClearsAnswers
     // Rule 3: the page opens with no row saved, as built.
     | RowIsNotSaved
+    // Rule 4: the device's own intention is sent whenever it changes, as built.
+    | IntentionIsSentAtOnce
+    // Not a mistake but a wider rule 4: a line typed in the intention box before the
+    // work starts is sent too, once the room has that work up.
+    | TypedLineIsSent
     // A card left alone until work starts answers itself "Still going".
     | CardAnswersItself
     // A card left alone until work starts takes its pomo with it.
@@ -53,7 +56,9 @@ module device {
     requests: List[{ press: int, command: Command }],
     nothings: Set[int],
     inbox: List[NumberedRow],
-    // the intention is not sent yet
+    // the last intention it sent, saved with the ledger, and whether it has joined
+    // and sent nothing since
+    told: int,
     owes: bool,
     ledger: Ledger,
     half: Half,
@@ -62,28 +67,37 @@ module device {
   pure def newDevice(lengths: Lengths, micAllowed: bool): Device = {
     page: Shut, online: true, shown: freshClock(lengths), work: 1,
     held: { row: firstRow(lengths), work: 1 },
-    pending: Set(), own: Set(), requests: [], nothings: Set(), inbox: [], owes: false,
+    pending: Set(), own: Set(), requests: [], nothings: Set(), inbox: [], told: 0, owes: false,
     ledger: emptyLedger, half: newHalf(micAllowed),
   }
 
-  /// The ledger moves, and a new intention is one to tell the room.
-  pure def withLedger(device: Device, ledger: Ledger): Device =
-    { ...device, ledger: ledger,
-      owes: device.owes or ledger.intention != device.ledger.intention }
+  /// The intention to tell the room: the one on the pomo of the work that the room's
+  /// own last row shows running, and with none running the last one told. It never
+  /// reads what the device predicts.
+  pure def sends(device: Device, fault: Fault): int = {
+    pure val ledger = device.ledger
+    pure val clock = device.held.row.clock
+    pure val work = device.held.work
+    if (fault == IntentionIsSentAtOnce) ledger.intention
+    else if (clock.phase == Work and clock.running and has(ledger, work))
+      ledger.pomos.get(work).intention
+    else if (fault == TypedLineIsSent and clock.phase == Work
+      and ledger.at == work and ledger.typedIn == work) ledger.intention
+    else device.told
+  }
 
   /// The clock shows this, whatever it showed before and whoever changed it.
-  pure def shows(device: Device, place: Place, fault: Fault): Device =
-    withLedger(
-      { ...device, shown: place.clock, work: place.work,
-        half: followed(device.half, device.shown, place.clock) },
-      reconciled(device.ledger, place.clock, place.work, AsItHappens,
-        fault == IntentionDoesNotWait))
+  pure def shows(device: Device, place: Place): Device = {
+    ...device, shown: place.clock, work: place.work,
+    half: followed(device.half, device.shown, place.clock),
+    ledger: reconciled(device.ledger, place.clock, place.work, AsItHappens),
+  }
 
   /// The command applied here, before the room has answered.
   pure def predicts(device: Device, command: Command, votes: Votes, fault: Fault): Device = {
     pure val after = apply(device.shown, command, votes)
     shows(device, { clock: after,
-      work: numberAfter(device.work, device.shown, after, command, numberingOf(fault)) }, fault)
+      work: numberAfter(device.work, device.shown, after, command, numberingOf(fault)) })
   }
 
   /// A press is answered. With none left, the room's clock shows.
@@ -91,8 +105,8 @@ module device {
     pure val rest = { ...device, pending: device.pending.exclude(Set(press)) }
     if (rest.pending != Set()) rest
     else {
-      pure val shown = shows(rest, placeOf(rest.held), fault)
-      if (fault == AnswerSkipsTheLedger) { ...shown, ledger: rest.ledger, owes: rest.owes }
+      pure val shown = shows(rest, placeOf(rest.held))
+      if (fault == AnswerSkipsTheLedger) { ...shown, ledger: rest.ledger }
       else shown
     }
   }
@@ -102,7 +116,7 @@ module device {
     pure val holding = { ...device, held: held }
     if (held.row.revision <= device.held.row.revision) device
     else if (device.own.contains(held.row.press)) settles(holding, held.row.press, fault)
-    else shows(holding, placeOf(held), fault)
+    else shows(holding, placeOf(held))
   }
 
   pure def presses(
@@ -122,11 +136,10 @@ module device {
     predicts(device, simply(Rollover), votes, fault)
 
   /// The page opens and reaches the room. Its details go out straight away.
-  pure def joins(device: Device, held: NumberedRow, fault: Fault): Device = {
+  pure def joins(device: Device, held: NumberedRow): Device = {
     ...device,
     page: Live, shown: held.row.clock, work: held.work, held: held, owes: true,
-    ledger: reconciled(device.ledger, held.row.clock, held.work, CatchingUp(held.row.ago),
-      fault == IntentionDoesNotWait),
+    ledger: reconciled(device.ledger, held.row.clock, held.work, CatchingUp(held.row.ago)),
     half: newHalf(device.half.micAllowed),
   }
 
@@ -142,14 +155,14 @@ module device {
         ...device,
         page: Connecting, shown: place.clock, work: place.work,
         ledger: reconciled(device.ledger, place.clock, place.work,
-          CatchingUp(device.held.row.ago), fault == IntentionDoesNotWait),
+          CatchingUp(device.held.row.ago)),
       }
     }
 
-  /// The page closes. The ledger and the row stay, and the pomo goes on running.
+  /// The page closes. The ledger, the row and the intention last sent stay, and the pomo goes on running.
   pure def shuts(device: Device): Device = {
     ...newDevice(device.shown.lengths, device.half.micAllowed),
-    online: device.online, ledger: device.ledger, held: device.held,
+    online: device.online, ledger: device.ledger, held: device.held, told: device.told,
   }
 
   pure def cardShows(device: Device): bool =

@@ -330,7 +330,7 @@ function AverageView({
 				onWeekday={onWeekday}
 				columns={days.map((day, d) => ({
 					name: WEEKDAYS[d].slice(0, 3),
-					time: day.places.length ? aboutDuration(day.minutes) : '',
+					time: day.places.length ? `about ${formatDuration(day.minutes)}` : '',
 					blocks: day.places.map((place, i) => ({
 						id: keyOf(d, i),
 						minutes: place.minutes,
@@ -345,10 +345,7 @@ function AverageView({
 				}))}
 			>
 				<p>Paler blocks happen in fewer weeks.</p>
-				<p>
-					The time under each day is what a usual one comes to, counting how often you get
-					that far.
-				</p>
+				<p>The time under each day is what it comes to when you get through all of it.</p>
 				<p data-testid="average-weeks" className="text-side-text">
 					{weeksInWords(average, now)}
 				</p>
@@ -370,7 +367,7 @@ function AverageView({
 							{ordinal(i + 1)}, {usuallyOf(place)}
 						</span>
 						<span className="text-side-text text-[15px] tabular-nums">
-							{formatDuration(Math.round(place.minutes))}
+							{formatDuration(place.minutes)}
 						</span>
 						<span className="text-side-text min-w-24 text-right text-[15px] tabular-nums">
 							{place.weeks} of {counted(averaged.length, 'week')}
@@ -381,8 +378,6 @@ function AverageView({
 		</>
 	)
 }
-
-const aboutDuration = (minutes: number) => `about ${formatDuration(Math.round(minutes))}`
 
 /** A week in one line. It speaks of answers only where some were given. */
 function summaryOf(week: WeekDay[], now: number) {

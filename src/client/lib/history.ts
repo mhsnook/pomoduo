@@ -99,7 +99,7 @@ export const nearestOnTask = (score: number): OnTask =>
 export type AveragePlace = {
 	/** How many of the averaged weeks got this far. */
 	weeks: number
-	/** The mean length, over the weeks that got this far. */
+	/** The mean length over the weeks that got this far, in whole minutes. */
 	minutes: number
 	/** How many of those pomos say how on task they were. */
 	answers: number
@@ -109,7 +109,7 @@ export type AveragePlace = {
 
 export type AverageDay = {
 	places: AveragePlace[]
-	/** The mean time worked on this weekday, days off counted as none. */
+	/** What the day comes to when you get through every place: the sum of theirs. */
 	minutes: number
 }
 
@@ -177,27 +177,23 @@ export function averageWeek(pomos: Pomo[], day: string, now: number): AverageWee
 			const scores = reached.flatMap((p) => (p.onTask ? ON_TASK_SCORE[p.onTask] : []))
 			return {
 				weeks: reached.length,
-				minutes: mean(reached.map((p) => minutesWorked(p, now))),
+				minutes: Math.round(totalMinutes(reached, now) / reached.length),
 				answers: scores.length,
 				onTask: scores.length ? mean(scores) : null,
 			}
 		})
-		const minutes = places.reduce((sum, p) => sum + p.minutes * p.weeks, 0) / kept.length
-		return { places, minutes }
+		return { places, minutes: places.reduce((sum, p) => sum + p.minutes, 0) }
 	})
 
-	const workingDays = days.slice(0, WORKING_DAYS)
-	const pomosFiled = workingDays
-		.flatMap((day) => day.places)
-		.reduce((sum, place) => sum + place.weeks, 0)
+	const workingDays = kept.flatMap((week) => week.slice(0, WORKING_DAYS))
 	return {
 		days,
 		averaged: lookedAt.filter((_, w) => w !== odd),
 		leftOut: odd === null ? null : lookedAt[odd],
 		skippedWeeks: weeksBetween(lookedAt[0], mondayOf(day)) - lookedAt.length,
 		workingDay: {
-			pomos: pomosFiled / kept.length / WORKING_DAYS,
-			minutes: mean(workingDays.map((day) => day.minutes)),
+			pomos: mean(workingDays.map((day) => day.pomos.length)),
+			minutes: mean(workingDays.map((day) => totalMinutes(day.pomos, now))),
 		},
 	}
 }

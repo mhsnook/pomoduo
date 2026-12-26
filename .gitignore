@@ -13,3 +13,6 @@ _apalache-out/
 # scripts and tool configs. Gitignored so the linter and formatter skip it —
 # otherwise the base tree's report would count head's copies as its own.
 .ci-head/
+
+# Claude Code agent worktrees
+.claude/worktrees/

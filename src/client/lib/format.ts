@@ -10,6 +10,9 @@ export function formatLeft(seconds: number) {
 	return `${Math.floor(seconds / 60)}:${(seconds % 60).toString().padStart(2, '0')}`
 }
 
+export const capitalized = (words: string) =>
+	words.charAt(0).toUpperCase() + words.slice(1)
+
 /** The letter on a member's avatar. */
 export const initialOf = (name: string) =>
 	(Array.from(displayName(name.trim()))[0] ?? '?').toUpperCase()

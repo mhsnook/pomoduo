@@ -1,4 +1,9 @@
+import { Pencil } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
+
 import { cn } from '../lib/format'
+import { answerWords } from '../lib/history'
 import type { OnTask, Pomo } from '../lib/ledger'
 import { FINISHED_CHOICES, ON_TASK_CHOICES } from './PomoDialogs'
 
@@ -14,19 +19,22 @@ function Question<Answer extends string | boolean>({
 	choices,
 	chosen,
 	colourOf,
+	folded,
 	onPress,
 }: {
 	label: string
 	choices: [label: string, answer: Answer][]
 	chosen: Answer | undefined
 	colourOf: (answer: Answer) => string
+	/** Out of sight on a small screen, where the card asks one question at a time. */
+	folded: boolean
 	onPress: (answer: Answer) => void
 }) {
 	return (
 		<div
 			role="group"
 			aria-label={label}
-			className="flex flex-1 basis-64 flex-col gap-1.5"
+			className={cn('flex flex-1 basis-64 flex-col gap-1.5', folded && 'max-sm:hidden')}
 		>
 			<span className="text-side-muted text-sm">{label}</span>
 			<div className="flex gap-1.5">
@@ -41,8 +49,8 @@ function Question<Answer extends string | boolean>({
 							className={cn(
 								'min-h-11 flex-1 cursor-pointer rounded-[9px] border px-1.5 text-[15px] font-medium',
 								pressed
-									? `border-transparent text-black ${colourOf(answer)}`
-									: 'border-side-edge',
+									? `border-side-strong text-black ${colourOf(answer)}`
+									: 'border-side-outline',
 							)}
 						>
 							{choiceLabel}
@@ -55,7 +63,8 @@ function Question<Answer extends string | boolean>({
 }
 
 /**
- * "How'd it go?": asks about the pomo that just ended, for the whole break.
+ * "How'd it go?": asks about the pomo that just ended, for the whole break. On a
+ * small screen it asks one question at a time, and what is answered folds into a line.
  * Ignoring it is fine. See docs/state-machines.md, "The card and the next
  * intention".
  */
@@ -74,6 +83,19 @@ export function ReviewCard({
 	onNextIntention: (nextIntention: string) => void
 	onOpenNote: () => void
 }) {
+	const [redoing, setRedoing] = useState(false)
+	const answers = answerWords(pomo)
+	const finishAnswered = pomo.finished !== undefined
+	const onTaskAnswered = pomo.onTask !== undefined
+
+	const answersLine = useRef<HTMLButtonElement>(null)
+	/** Saves an answer. When that folds the pressed button away, the focus goes to the line. */
+	const answer = (save: () => void) => {
+		flushSync(save)
+		if (document.activeElement?.checkVisibility() === false)
+			answersLine.current?.focus({ preventScroll: true })
+	}
+
 	return (
 		<section
 			data-testid="review-card"
@@ -83,13 +105,16 @@ export function ReviewCard({
 			<div className="flex flex-wrap items-baseline gap-x-3.5 gap-y-1">
 				<h2
 					id="review-heading"
-					className="text-[22px] leading-tight font-bold tracking-tight"
+					className="text-[22px] leading-tight font-bold tracking-tight max-sm:flex-1"
 				>
 					How’d it go?
 				</h2>
 				<p
 					data-testid="review-task"
-					className="text-side-text min-w-0 flex-1 basis-48 text-[15px] wrap-anywhere"
+					className={cn(
+						'text-side-text min-w-0 flex-1 basis-48 text-[15px] wrap-anywhere max-sm:order-last max-sm:basis-full',
+						answers.length > 0 && !redoing && 'max-sm:hidden',
+					)}
 				>
 					{pomo.intention || <i>no task was set</i>}
 				</p>
@@ -102,20 +127,41 @@ export function ReviewCard({
 					{pomo.note.trim() ? 'Edit the note' : 'Add a note'}
 				</button>
 			</div>
-			<div className="flex flex-wrap gap-x-5 gap-y-2.5">
+			{answers.length > 0 && (
+				<button
+					ref={answersLine}
+					type="button"
+					data-testid="review-redo"
+					aria-expanded={redoing}
+					onClick={() => setRedoing(!redoing)}
+					className="text-side-link flex min-h-11 cursor-pointer items-center gap-2 text-left text-[15px] font-medium sm:hidden"
+				>
+					<span className="sr-only">Change your answers: </span>
+					{answers.join(' · ')}
+					<Pencil aria-hidden className="size-4 shrink-0" />
+				</button>
+			)}
+			<div
+				className={cn(
+					'flex flex-wrap gap-x-5 gap-y-2.5',
+					finishAnswered && onTaskAnswered && !redoing && 'max-sm:hidden',
+				)}
+			>
 				<Question
 					label="Did you finish?"
 					choices={FINISHED_CHOICES}
 					chosen={pomo.finished}
 					colourOf={() => 'bg-[var(--pomo-accent)]'}
-					onPress={onFinished}
+					folded={finishAnswered && !redoing}
+					onPress={(finished) => answer(() => onFinished(finished))}
 				/>
 				<Question
 					label="Stayed on task?"
 					choices={ON_TASK_CHOICES}
 					chosen={pomo.onTask}
 					colourOf={(onTask) => ON_TASK_COLOUR[onTask]}
-					onPress={onOnTask}
+					folded={(onTaskAnswered || !finishAnswered) && !redoing}
+					onPress={(onTask) => answer(() => onOnTask(onTask))}
 				/>
 			</div>
 			<label className="flex items-center gap-3">
@@ -128,7 +174,7 @@ export function ReviewCard({
 					value={nextIntention}
 					placeholder="a new task, or keep going"
 					onChange={(e) => onNextIntention(e.target.value)}
-					className="border-side-edge bg-side-row-on placeholder:text-side-muted min-h-[46px] min-w-0 flex-1 rounded-[9px] border px-3.5 text-lg font-medium"
+					className="border-side-outline bg-side-row-on placeholder:text-side-muted max-sm:px-2.5 max-sm:placeholder:text-[15px] min-h-[46px] min-w-0 flex-1 rounded-[9px] border px-3.5 text-lg font-medium"
 				/>
 			</label>
 		</section>

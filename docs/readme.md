@@ -24,6 +24,9 @@ it elsewhere and most of it will work, but the call is only tested here. The
 call needs a Cloudflare Realtime app on the server; without one the page says
 so rather than pretending. The ledger lives on the device it was filed on.
 
+The layout holds on a phone, down to 360 px wide. The call and background sound
+are not tested there.
+
 ---
 
 This folder describes what the app does today.

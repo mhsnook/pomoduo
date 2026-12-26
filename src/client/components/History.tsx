@@ -2,10 +2,11 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
 
-import { cn } from '../lib/format'
+import { capitalized, cn } from '../lib/format'
 import {
 	type AveragePlace,
 	type AverageWeek,
+	answerWords,
 	averageWeek,
 	minutesWorked,
 	mondayOf,
@@ -61,7 +62,6 @@ function blendOf(score: number | null) {
 	return `color-mix(in oklab, ${upper} ${Math.round(share * 100)}%, ${lower})`
 }
 
-const capitalized = (words: string) => words.charAt(0).toUpperCase() + words.slice(1)
 const counted = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 
 const ORDINAL_ENDINGS: Record<string, string> = { one: 'st', two: 'nd', few: 'rd' }
@@ -70,13 +70,8 @@ const ordinal = (n: number) => `${n}${ORDINAL_ENDINGS[ordinalRules.select(n)] ??
 
 const relativeWeeks = new Intl.RelativeTimeFormat('en', { numeric: 'auto' })
 
-function answersOf({ finished, onTask, end }: Pomo) {
-	const words = [
-		finished !== undefined && (finished ? 'Finished' : 'Still going'),
-		onTask && capitalized(ON_TASK_WORDS[onTask]),
-	].filter(Boolean)
-	return words.join(' · ') || (end ? 'Not answered' : 'In progress')
-}
+const answersOf = (pomo: Pomo) =>
+	answerWords(pomo).join(' · ') || (pomo.end ? 'Not answered' : 'In progress')
 
 const spanOf = (pomo: Pomo) =>
 	`${fmtTime(pomo.start)} – ${pomo.end ? fmtTime(pomo.end) : 'now'}`
@@ -128,7 +123,7 @@ export function History({
 					aria-pressed={mode === name}
 					onClick={() => setMode(name)}
 					className={cn(
-						'min-h-11 cursor-pointer rounded-lg px-4 text-[15px] font-medium',
+						'min-h-11 cursor-pointer rounded-lg px-4 text-[15px] font-medium max-sm:px-2.5',
 						mode === name && 'bg-side-link/25',
 					)}
 				>
@@ -142,7 +137,7 @@ export function History({
 		<section
 			data-testid="history"
 			aria-label="History"
-			className="flex w-full flex-col gap-3"
+			className="flex w-full flex-col gap-3 max-lg:order-2"
 		>
 			{mode === 'week' ? (
 				<WeekView
@@ -218,7 +213,7 @@ function WeekView({
 				</WeekButton>
 				<span
 					data-testid="history-dates"
-					className="min-w-[118px] flex-1 text-center text-[15px] whitespace-nowrap tabular-nums"
+					className="min-w-[118px] flex-1 text-center text-[15px] whitespace-nowrap tabular-nums max-sm:min-w-0 max-sm:text-sm max-sm:text-balance max-sm:whitespace-normal"
 				>
 					{fmtDays(monday, sundayOf(monday), now)}
 				</span>
@@ -330,7 +325,8 @@ function AverageView({
 				onWeekday={onWeekday}
 				columns={days.map((day, d) => ({
 					name: WEEKDAYS[d].slice(0, 3),
-					time: day.places.length ? `about ${formatDuration(day.minutes)}` : '',
+					time: day.places.length ? formatDuration(day.minutes) : '',
+					about: day.places.length > 0,
 					blocks: day.places.map((place, i) => ({
 						id: keyOf(d, i),
 						minutes: place.minutes,
@@ -435,15 +431,18 @@ function ViewHeading({
 			<div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
 				<h2
 					data-testid="history-title"
-					className="text-[34px] leading-tight font-bold tracking-tight"
+					className="text-[34px] leading-tight font-bold tracking-tight max-sm:text-[27px]"
 				>
 					{title}
 				</h2>
-				<div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
+				<div className="ml-auto flex flex-wrap items-center justify-end gap-1.5 max-sm:w-full max-sm:flex-nowrap">
 					{children}
 				</div>
 			</div>
-			<p data-testid="history-summary" className="text-side-text text-[17px]">
+			<p
+				data-testid="history-summary"
+				className="text-side-text text-[17px] max-sm:pt-2 max-sm:text-base"
+			>
 				{summary}
 			</p>
 		</div>
@@ -471,7 +470,7 @@ function WeekButton({
 			aria-label={label}
 			disabled={to === null}
 			onClick={() => to && onWeek(to)}
-			className="border-side-edge bg-side-row grid size-11 cursor-pointer place-items-center rounded-[9px] border disabled:cursor-default disabled:opacity-35"
+			className="border-side-outline bg-side-row grid size-11 shrink-0 cursor-pointer place-items-center rounded-[9px] border disabled:cursor-default disabled:opacity-35"
 		>
 			{children}
 		</button>
@@ -496,7 +495,7 @@ function DayChart({
 	onWeekday,
 	children,
 }: {
-	columns: { name: string; time: string; blocks: Block[] }[]
+	columns: { name: string; time: string; about?: boolean; blocks: Block[] }[]
 	weekday: number
 	onWeekday: (weekday: number) => void
 	children?: ReactNode
@@ -508,8 +507,8 @@ function DayChart({
 	const pxPerMinute = PLOT_PX / tallest
 
 	return (
-		<div className="bg-side-pop rounded-[13px] px-2 py-3 sm:px-[18px]">
-			<div className="relative grid grid-cols-7 gap-0.5 pl-6 sm:gap-2 sm:pl-8">
+		<div className="bg-side-pop ring-side-edge rounded-[13px] py-3 ring-1 sm:px-[18px]">
+			<div className="relative grid grid-cols-7 pl-5 sm:gap-2 sm:pl-8">
 				{hourLines(tallest).map((hours) => (
 					<div
 						key={hours}
@@ -520,7 +519,7 @@ function DayChart({
 						{hours}h
 					</div>
 				))}
-				{columns.map(({ name, time, blocks }, d) => (
+				{columns.map(({ name, time, about, blocks }, d) => (
 					<div
 						key={WEEKDAYS[d]}
 						data-testid="history-day"
@@ -541,7 +540,7 @@ function DayChart({
 									data-testid="history-block"
 									aria-label={block.label}
 									onClick={block.onPress}
-									className="w-[78%] flex-none group cursor-pointer pb-0.5 sm:w-[68%]"
+									className="group w-full flex-none cursor-pointer px-[11%] pb-0.5 sm:w-[68%] sm:px-0"
 									style={{ height: Math.max(MIN_BLOCK_PX, block.minutes * pxPerMinute) }}
 								>
 									<span
@@ -562,13 +561,18 @@ function DayChart({
 							onClick={() => onWeekday(d)}
 							className="flex min-h-13 cursor-pointer flex-col items-center py-1.5 leading-5"
 						>
-							<span className="text-[15px] font-medium">{name}</span>
-							<span className="text-side-text text-[13px] tabular-nums">{time}</span>
+							<span className="text-[15px] font-medium max-sm:text-xs max-sm:tracking-tight max-sm:whitespace-nowrap">
+								{name}
+							</span>
+							<span className="text-side-text text-[13px] tabular-nums max-sm:text-[11.5px] max-sm:tracking-tight max-sm:[word-spacing:-0.15em] max-sm:whitespace-nowrap">
+								{about && <span className="max-sm:hidden">about </span>}
+								{time}
+							</span>
 						</button>
 					</div>
 				))}
 			</div>
-			<div className="text-side-muted flex flex-col gap-1 pt-2 text-sm">
+			<div className="text-side-muted flex flex-col gap-1 pt-2 text-sm max-sm:px-3">
 				<Legend />
 				{children}
 			</div>

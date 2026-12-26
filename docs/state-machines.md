@@ -458,6 +458,28 @@ running, the players stay mounted at their own size below the views, and the
 side column keeps the time left, the call, the vote and today's pomos. A phase
 change leaves History open.
 
+**A small screen.** Below 1024 px the two columns become one, down to 360 px
+wide, in this order: the call, the intention box, the clock and its controls,
+the vote, the card, the phase's progress, the members, the players, today's
+pomos. History takes the place of the intention box. In a dance break, or
+working alone, the players come before the members. The clock, the call and the
+vote always come before the card, so it pushes none of them down.
+
+The header stays put and the column scrolls beneath it, not behind it, so the
+header is never over a player. Whenever the big clock is out of view, for having
+scrolled away or because History is open, the header shows the time left in
+place of the app's name. Pressing "History" or "Clock" goes back to the top.
+
+Below 640 px the card asks one question at a time: "Did you finish?", then "Stayed
+on task?". "Next up" shows throughout, answered or not. What is answered folds into one line, and pressing
+that line opens both questions again with its answer until it is pressed once
+more. Which question shows comes from the answers themselves: only whether the
+line is open is the card's own state, and a new pomo starts it closed.
+
+Below 1024 px every control is at least 44 by 44 px except a block in History,
+whose height is its time. Each block of a week has a row in the day's list that
+opens the same dialog.
+
 **Joining.** Once the connection is live the page catches the ledger up,
 once, as [Joining](#joining) says. If the visit came from the front page and the clock is stopped, it then
 presses start, once.

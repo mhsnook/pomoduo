@@ -35,7 +35,10 @@ export function PhaseProgress({
 	const done = elapsedIn(clock, serverNow()) / clock.durations[clock.phase]
 
 	return (
-		<section data-testid="phase-progress" className="flex flex-col gap-2.5">
+		<section
+			data-testid="phase-progress"
+			className="flex flex-col gap-2.5 max-lg:order-6"
+		>
 			{inBreak ? (
 				<div className="flex items-baseline justify-between gap-2">
 					<SideHeading testId="break-kind">

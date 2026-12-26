@@ -3,36 +3,79 @@ import { type ReactNode, useEffect } from 'react'
 
 import { cn } from '../lib/format'
 
-/**
- * One of the round controls under the clock. `className` carries the size, which
- * is also the hit box: daisyUI's own min-height would otherwise win over it.
- */
+const TRANSPORT = {
+	play: {
+		button: 'w-18',
+		row: 'h-18',
+		circle: 'size-18 bg-[var(--pomo-accent)] text-black',
+	},
+	round: {
+		button: 'w-18',
+		row: 'h-18',
+		circle: 'size-12 border border-side-edge bg-side-row',
+	},
+	quiet: { button: 'w-18 sm:w-24', row: 'h-11 sm:h-18', circle: 'size-11' },
+}
+
+/** One of the controls under the clock: a round button with its name beneath. */
 export function TransportButton({
 	id,
 	testId,
 	label,
-	title,
+	look,
 	onClick,
-	className,
 	children,
 }: {
 	id: string
 	testId: string
 	label: string
-	title?: string
+	look: keyof typeof TRANSPORT
 	onClick: () => void
-	className?: string
 	children: ReactNode
 }) {
+	const { button, row, circle } = TRANSPORT[look]
 	return (
 		<button
 			type="button"
 			id={id}
 			data-testid={testId}
-			aria-label={label}
-			title={title ?? label}
 			onClick={onClick}
-			className={cn('btn btn-circle btn-ghost min-h-0 p-0', className)}
+			className={cn(
+				'group text-side-muted hover:text-side-strong flex cursor-pointer flex-col items-center gap-1 text-xs leading-tight',
+				button,
+			)}
+		>
+			<span className={cn('flex items-center', row)}>
+				<span
+					className={cn(
+						'grid place-items-center rounded-full transition-transform group-hover:scale-105',
+						circle,
+					)}
+				>
+					{children}
+				</span>
+			</span>
+			{label}
+		</button>
+	)
+}
+
+/** One of the buttons at the top of the page. */
+export function HeaderButton({
+	testId,
+	onClick,
+	children,
+}: {
+	testId: string
+	onClick: () => void
+	children: ReactNode
+}) {
+	return (
+		<button
+			type="button"
+			data-testid={testId}
+			onClick={onClick}
+			className="border-side-edge bg-side-row flex min-h-11 cursor-pointer items-center gap-2 rounded-[9px] border px-4 text-[15px] font-medium"
 		>
 			{children}
 		</button>
@@ -159,7 +202,7 @@ export function IntentionInput({
 }) {
 	return (
 		<label className="font-ui flex w-full flex-col items-center gap-2">
-			<span className="text-sm opacity-70">{label}</span>
+			<span className="text-side-muted text-[15px]">{label}</span>
 			<input
 				id={testId}
 				data-testid={testId}

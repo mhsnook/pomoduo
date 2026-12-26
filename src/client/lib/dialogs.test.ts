@@ -6,7 +6,6 @@ const none: Record<Dialog, boolean> = {
 	settings: false,
 	edit: false,
 	switch: false,
-	review: false,
 	day: false,
 	name: false,
 }
@@ -24,11 +23,11 @@ describe('shownDialog', () => {
 			shown.push(next)
 			all[next] = false
 		}
-		expect(shown).toEqual(['settings', 'edit', 'switch', 'review', 'day', 'name'])
+		expect(shown).toEqual(['settings', 'edit', 'switch', 'day', 'name'])
 	})
 
-	it('keeps a review waiting while someone is in settings', () => {
-		expect(shownDialog({ ...none, settings: true, review: true })).toBe('settings')
-		expect(shownDialog({ ...none, review: true })).toBe('review')
+	it('keeps the day question waiting while someone is in settings', () => {
+		expect(shownDialog({ ...none, settings: true, day: true })).toBe('settings')
+		expect(shownDialog({ ...none, day: true })).toBe('day')
 	})
 })

@@ -6,17 +6,26 @@ This file is the vocabulary we have settled.
 ## Language
 
 **Pomo**:
-One work interval, with an intention, a note, and a reviewed flag. Files into a
-ledger under a work day.
+One work interval, with an intention, a note, and two answers: whether you
+finished, and how well you stayed on task. Files into a ledger under a work day.
 _Avoid_: pomodoro, timer, block
 
 **Intention**:
-The one line a person writes about what they will do in a pomo.
+The one line a person writes about what they will do in a pomo. The screen
+calls it a task.
 _Avoid_: task, goal
 
+**Next intention**:
+The line drafted during a break for the pomo after it. Stays on the device until
+work starts, then becomes the intention.
+
 **Ledger**:
-A person's list of pomos for a work day. Work days roll over at 4am.
+A person's list of pomos for a work day. Work days roll over at 4am. The screen
+calls looking back over it History.
 _Avoid_: history, log
+
+**Complete week**:
+Monday to Sunday, in work days, once it is over. The average is made of these.
 
 **Playlist**:
 The videos that play during one phase. Each phase has one, and it keeps its

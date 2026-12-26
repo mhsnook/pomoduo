@@ -1,4 +1,5 @@
 /** One phase's playlist and its YouTube player, lifted from pomodance. */
+import { Play, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import type { Phase } from '../../shared/clock'
@@ -32,7 +33,7 @@ function useVideoTitles(ids: string[]) {
 
 export function PhaseVideo({
 	phase,
-	active,
+	large,
 	playing,
 	videos,
 	index,
@@ -44,7 +45,8 @@ export function PhaseVideo({
 	onState,
 }: {
 	phase: Phase
-	active: boolean
+	/** Takes most of the row, for the phase whose music plays. */
+	large: boolean
 	playing: boolean
 	videos: string[]
 	index: number
@@ -77,18 +79,12 @@ export function PhaseVideo({
 		<div
 			data-testid={`${phase}-video`}
 			className={cn(
-				'flex flex-col gap-2 transition-all',
-				active
-					? 'pomo-video-main md:col-span-2'
-					: 'opacity-60 hover:opacity-100 md:col-span-1',
+				'pomo-video flex min-w-0 flex-col gap-2 md:min-w-56 md:basis-0',
+				large ? 'md:grow-2' : 'md:grow',
 			)}
 		>
-			<span className="font-ui text-xs tracking-wide uppercase opacity-70">
-				{PLAYLIST_HEADING[phase]}
-				{videos.length > 1 && ` · ${pos + 1}/${videos.length}`}
-				{active && ' · now playing'}
-			</span>
-			<div className="aspect-video w-full overflow-hidden rounded-lg bg-black/40">
+			{/* YouTube's terms: at least 200 by 200 px, with nothing drawn over it */}
+			<div className="aspect-video min-h-50 w-full overflow-hidden rounded-[14px] bg-black/40">
 				{videoId ? (
 					<VideoFrame
 						videoId={videoId}
@@ -99,60 +95,64 @@ export function PhaseVideo({
 						onState={onState}
 					/>
 				) : (
-					<p className="p-4 text-sm opacity-70">
-						No videos yet. Paste a youtube link to give this half of the timer a
+					<p className="text-side-text p-4 text-sm">
+						No videos yet. Paste a YouTube link to give this half of the timer a
 						soundtrack.
 					</p>
 				)}
 			</div>
 
-			<details
-				data-testid={`${phase}-playlist`}
-				className="font-ui text-sm opacity-80 open:opacity-100"
-			>
+			<details data-testid={`${phase}-playlist`} className="group text-sm">
 				<summary
 					id={`${phase}-playlist-toggle`}
 					data-testid={`${phase}-playlist-toggle`}
-					className="cursor-pointer"
+					className="flex cursor-pointer list-none flex-wrap items-baseline justify-between gap-x-3 px-0.5"
 				>
-					Playlist ({videos.length})
+					<span className="text-side-muted min-w-44 flex-1 truncate">
+						{PLAYLIST_HEADING[phase]}
+						{videoId && ` · ${pos + 1} of ${videos.length} · ${titleOf(videoId)}`}
+					</span>
+					<span className="text-side-link font-medium">
+						<span className="group-open:hidden">Change the music</span>
+						<span className="hidden group-open:inline">Done</span>
+					</span>
 				</summary>
-				<div className="mt-2 flex flex-col gap-2">
-					<ol className="flex flex-col gap-1">
+				<div className="bg-side-pop mt-2 flex flex-col gap-2 rounded-[14px] p-3">
+					<ol className="flex flex-col">
 						{videos.map((id, i) => (
-							<li key={`${id}-${i}`} className="flex items-center gap-2">
+							<li
+								key={`${id}-${i}`}
+								className={cn(
+									'flex items-center rounded-[7px]',
+									i === pos && 'bg-side-link/25',
+								)}
+							>
 								<button
 									type="button"
 									id={`${phase}-playlist-play-${i}`}
 									data-testid={`${phase}-playlist-play-${i}`}
-									title="Play this one next"
 									aria-label={`Play this one next: ${titleOf(id)}`}
+									aria-current={i === pos}
 									onClick={() => onSelectTrack(i)}
-									className={cn(
-										'btn btn-ghost btn-xs',
-										i === pos && 'text-[var(--pomo-accent)]',
-									)}
+									className="flex min-h-[35px] min-w-0 cursor-pointer flex-1 items-center gap-2 px-2 text-left"
 								>
-									{i === pos ? '▶' : '▷'}
+									<Play
+										className={cn(
+											'size-3 shrink-0 fill-current',
+											i !== pos && 'opacity-35',
+										)}
+									/>
+									<span className="truncate">{titleOf(id)}</span>
 								</button>
-								<a
-									href={`https://www.youtube.com/watch?v=${id}`}
-									target="_blank"
-									rel="noreferrer"
-									className="link link-hover flex-1 truncate"
-								>
-									{titleOf(id)}
-								</a>
 								<button
 									type="button"
 									id={`${phase}-playlist-remove-${i}`}
 									data-testid={`${phase}-playlist-remove-${i}`}
 									aria-label={`Remove: ${titleOf(id)}`}
-									title="Remove"
 									onClick={() => remove(i)}
-									className="btn btn-ghost btn-xs"
+									className="text-side-muted hover:text-side-strong grid size-[35px] shrink-0 cursor-pointer place-items-center"
 								>
-									✕
+									<X className="size-4" />
 								</button>
 							</li>
 						))}
@@ -167,27 +167,30 @@ export function PhaseVideo({
 						<input
 							id={`${phase}-playlist-input`}
 							data-testid={`${phase}-playlist-input`}
+							aria-label={`Add a YouTube link to the ${PLAYLIST_HEADING[phase].toLowerCase()}`}
 							value={draft}
-							placeholder="Paste a youtube link or id"
+							placeholder="Paste a YouTube link"
 							onChange={(e) => {
 								setDraft(e.target.value)
 								setInvalid(false)
 							}}
-							className="input input-sm flex-1"
+							className="border-side-edge placeholder:text-side-muted min-h-[38px] min-w-0 flex-1 rounded-[7px] border px-2.5"
 						/>
 						<button
 							type="submit"
 							id={`${phase}-playlist-add`}
 							data-testid={`${phase}-playlist-add`}
-							className="btn btn-sm"
+							className="border-side-edge cursor-pointer rounded-[7px] border px-3 font-medium"
 						>
 							Add
 						</button>
 					</form>
 					{invalid && (
-						<p className="text-error text-xs">That doesn’t look like a youtube link.</p>
+						<p role="alert" className="text-xs">
+							That doesn’t look like a YouTube link.
+						</p>
 					)}
-					<p className="text-xs opacity-60">
+					<p className="text-side-muted text-xs">
 						Each switch picks up where this playlist left off, then rolls on to the next
 						track.
 					</p>

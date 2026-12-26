@@ -1,80 +1,73 @@
-/** The review and edit dialogs for a pomo, lifted from pomodance. */
+/** The edit dialog for a pomo, lifted from pomodance. */
 import { useState } from 'react'
 
 import {
 	draftError,
 	draftOf,
+	type OnTask,
 	type Pomo,
 	type PomoDraft,
-	pomoFromDraft,
 } from '../lib/ledger'
-import { fmtTime, workedMinutes } from './time'
-import { Modal, SettingInput, Toggle } from './ui'
+import { Modal, SettingInput } from './ui'
 
-export function ReviewDialog({
-	pomo,
-	onDismiss,
-	onSave,
+export const FINISHED_CHOICES: [label: string, answer: boolean][] = [
+	['Finished', true],
+	['Still going', false],
+]
+export const ON_TASK_CHOICES: [label: string, answer: OnTask][] = [
+	['Barely', 'barely'],
+	['Mostly', 'mostly'],
+	['Fully', 'fully'],
+]
+
+/** One of the review's questions. Not answering it is a choice too. */
+function AnswerSelect<Answer>({
+	testId,
+	label,
+	choices,
+	value,
+	onChange,
 }: {
-	pomo: Pomo
-	onDismiss: () => void
-	onSave: (note: string, clearIntention: boolean) => void
+	testId: string
+	label: string
+	choices: [label: string, answer: Answer][]
+	value: Answer | undefined
+	onChange: (answer: Answer | undefined) => void
 }) {
-	const [text, setText] = useState(pomo.note || pomo.intention)
 	return (
-		<Modal testId="review-dialog" onDismiss={onDismiss}>
-			<form
-				onSubmit={(e) => {
-					e.preventDefault()
-					onSave(text, false)
-				}}
-				className="flex flex-col gap-4"
+		<label className="font-ui flex flex-col gap-1 text-sm">
+			<span className="opacity-70">{label}</span>
+			<select
+				id={testId}
+				data-testid={testId}
+				value={choices.findIndex(([, answer]) => answer === value)}
+				onChange={(e) => onChange(choices[Number(e.target.value)]?.[1])}
+				className="select w-full"
 			>
-				<h2 className="font-display text-2xl">
-					Pomo done: {workedMinutes(pomo)}m, started {fmtTime(pomo.start)}
-				</h2>
-				<p className="text-sm opacity-75">
-					{pomo.intention
-						? 'Here was your intention. Is that what you worked on, or do you want to put something else?'
-						: 'No intention was set. What did you work on?'}
-				</p>
-				<textarea
-					data-testid="review-note"
-					autoFocus
-					value={text}
-					onChange={(e) => setText(e.target.value)}
-					rows={3}
-					placeholder="- a bullet or two of markdown"
-					className="textarea w-full font-mono text-sm"
-				/>
-				<div className="modal-action">
-					<button
-						type="button"
-						data-testid="review-done"
-						className="btn btn-outline"
-						onClick={() => onSave(text, true)}
-					>
-						Yep, and I’m done with it
-					</button>
-					<button type="submit" data-testid="review-keep" className="btn btn-primary">
-						Yep, keep it as my intention
-					</button>
-				</div>
-			</form>
-		</Modal>
+				<option value={-1}>Not answered</option>
+				{choices.map(([choiceLabel], i) => (
+					<option key={choiceLabel} value={i}>
+						{choiceLabel}
+					</option>
+				))}
+			</select>
+		</label>
 	)
 }
 
 export function EditPomoDialog({
 	pomo,
 	otherInProgress,
+	focusNote,
 	onSave,
 	onDelete,
 	onDismiss,
 }: {
 	pomo: Pomo
 	otherInProgress: boolean
-	onSave: (pomo: Pomo) => void
+	/** Whether to start in the note, which is what the card opens this for. */
+	focusNote: boolean
+	onSave: (draft: PomoDraft) => void
 	onDelete: () => void
 	onDismiss: () => void
 }) {
@@ -86,9 +79,10 @@ export function EditPomoDialog({
 	return (
 		<Modal testId="edit-dialog" onDismiss={onDismiss}>
 			<h2 className="font-display text-2xl">Edit this pomo</h2>
-			<div className="grid gap-3 sm:grid-cols-3">
+			<div className="grid gap-3 sm:grid-cols-2">
 				<SettingInput
 					testId="edit-day"
+					className="sm:col-span-2"
 					label="Filed under"
 					type="date"
 					value={draft.day}
@@ -111,15 +105,32 @@ export function EditPomoDialog({
 			</div>
 			<SettingInput
 				testId="edit-intention"
-				label="Intention"
+				label="Task"
 				value={draft.intention}
 				onChange={(v) => set({ intention: v })}
 			/>
+			<div className="grid gap-3 sm:grid-cols-2">
+				<AnswerSelect
+					testId="edit-finished"
+					label="Did you finish?"
+					choices={FINISHED_CHOICES}
+					value={draft.finished}
+					onChange={(finished) => set({ finished })}
+				/>
+				<AnswerSelect
+					testId="edit-on-task"
+					label="Stayed on task?"
+					choices={ON_TASK_CHOICES}
+					value={draft.onTask}
+					onChange={(onTask) => set({ onTask })}
+				/>
+			</div>
 			<label className="font-ui flex flex-col gap-1 text-sm">
 				<span className="opacity-70">Note</span>
 				<textarea
 					id="edit-note"
 					data-testid="edit-note"
+					autoFocus={focusNote}
 					value={draft.note}
 					onChange={(e) => set({ note: e.target.value })}
 					rows={3}
@@ -127,12 +138,6 @@ export function EditPomoDialog({
 					className="textarea w-full font-mono text-sm"
 				/>
 			</label>
-			<Toggle
-				testId="edit-confirmed"
-				label="Reviewed"
-				checked={draft.confirmed}
-				onChange={(v) => set({ confirmed: v })}
-			/>
 			{error && (
 				<p data-testid="edit-error" className="text-error text-sm">
 					{error}
@@ -169,7 +174,7 @@ export function EditPomoDialog({
 						id="edit-save"
 						disabled={error !== null}
 						className="btn btn-primary"
-						onClick={() => onSave(pomoFromDraft(pomo, draft))}
+						onClick={() => onSave(draft)}
 					>
 						Save
 					</button>

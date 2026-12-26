@@ -80,8 +80,9 @@
 	--font-body:
 		'Atkinson Hyperlegible Next Variable', ui-sans-serif, system-ui, sans-serif;
 
-	/* The side column's palette, for work. Each break below repaints it by
-	   setting the same variables, which the utilities read at use. */
+	/* The side column's palette, for work, which the main column shares. Each
+	   break below repaints it by setting the same variables, which the utilities
+	   read at use. */
 	--color-side-row: #10222e;
 	--color-side-row-on: #10222e;
 	--color-side-pop: #10222e;
@@ -111,6 +112,11 @@
 	--color-on-call-ink: #0d241d;
 	--color-on-call-ground: #17332c;
 	--color-on-call-title: #8fe4c8;
+
+	/* How well a pomo stayed on task, wherever it shows. */
+	--color-fully: #3f9bd8;
+	--color-mostly: #b9903a;
+	--color-barely: #c9507e;
 }
 
 * {
@@ -147,20 +153,18 @@ body {
 	--pomo-bg: #0a1a24;
 	--pomo-fg: #e6f4f8;
 	--pomo-accent: #359fcc;
+	position: relative;
+	isolation: isolate;
 	background: var(--pomo-bg);
 	color: var(--pomo-fg);
-	transition: background 800ms ease;
 }
 
 .pomo.is-break {
 	--pomo-fg: #fff;
-	position: relative;
-	isolation: isolate;
 }
 
 .pomo.is-dance {
 	--pomo-accent: #ffe14d;
-	background: #7b2cbf;
 	/* the dance floor moves under the side column, so its rows are see-through */
 	--color-side-row: rgb(0 0 0 / 0.18);
 	--color-side-row-on: rgb(0 0 0 / 0.3);
@@ -175,57 +179,88 @@ body {
 	--color-side-done: #b6f5d4;
 }
 
-/* the gradient lives on a pseudo-element so hue-rotate never tints the video or emoji */
-.pomo.is-dance::before {
-	content: '';
+/* ---- the colour behind the page (see PhaseGround.tsx) ---- */
+
+.pomo-ground,
+.pomo-ground > * {
 	position: fixed;
 	inset: 0;
+	overflow: hidden;
+}
+
+.pomo-ground {
 	z-index: -1;
-	background: linear-gradient(120deg, #ff2d95, #ff9f1c, #2ec4b6, #7b2cbf, #ff2d95);
-	background-size: 400% 400%;
-	animation:
-		pomo-gradient 4s linear infinite,
-		pomo-hue 3s linear infinite;
 }
 
-/* the break wobble scales the clock past its own box, over the nudge buttons
-   beside it, and a transformed element is hit-tested where it is drawn */
-.pomo-clock {
-	pointer-events: none;
+.pomo-ground > .is-work {
+	background: var(--pomo-bg);
 }
 
-.pomo-controls {
-	position: sticky;
-	top: 0;
-	z-index: 10;
+.pomo-ground > .is-yap {
+	background: #132a25;
 }
 
-/* The page background is fixed, so only the page's own content passes under the
-   bar and the blur is what keeps the clock readable over it. The veil is a
-   pseudo-element rather than the bar's own background so the mask can fade the
-   blur out at the bottom edge without fading the clock with it. */
-.pomo-controls::before {
+.pomo-ground > .is-dance {
+	background: #5a1d9a;
+}
+
+/* The colours repeat halfway along, so sliding it by half loops unseen. */
+.pomo-ground > .is-dance::before {
 	content: '';
 	position: absolute;
-	inset: 0;
-	z-index: -1;
-	background: rgb(0 0 0 / 0.12);
-	backdrop-filter: blur(14px);
-	mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
+	inset: 0 auto 0 0;
+	width: 400%;
+	background: linear-gradient(90deg, #b3166a, #b34a08, #0c7872, #5a1d9a, #b3166a);
+	background-size: 50% 100%;
+	animation: pomo-floor 16s linear infinite;
 }
 
-/* The intention: big enough to read in a glance from across the desk, and lit
-   in the phase's own accent so the break repaints it along with everything else. */
+@keyframes pomo-floor {
+	to {
+		transform: translateX(-50%);
+	}
+}
+
+/* 172px in work and 112px in a break, smaller on a small screen. */
+.pomo-clock {
+	font-size: clamp(4rem, min(20vw, 24vh), 10.75rem);
+	transition: font-size 850ms cubic-bezier(0.3, 0.7, 0.1, 1);
+}
+
+.pomo.is-break .pomo-clock {
+	font-size: clamp(4rem, min(13vw, 24vh), 7rem);
+}
+
+.pomo.is-dance .pomo-clock {
+	animation: pomo-sway 1.1s ease-in-out infinite alternate;
+}
+
+@keyframes pomo-sway {
+	from {
+		transform: rotate(-1.6deg);
+	}
+	to {
+		transform: rotate(1.6deg);
+	}
+}
+
+/* The current phase's player takes twice the room of the other. */
+.pomo-video {
+	transition: flex-grow 850ms cubic-bezier(0.3, 0.7, 0.1, 1);
+}
+
+/* The intention: big enough to read in a glance from across the desk. */
 .pomo-intention {
 	width: 100%;
-	padding: 0.35em 0.6em;
-	border: 2px solid color-mix(in oklab, var(--pomo-accent) 50%, transparent);
-	border-radius: 0.6rem;
-	background: color-mix(in oklab, var(--pomo-accent) 8%, transparent);
+	padding: 11px 16px;
+	border: 1px solid var(--color-side-edge);
+	border-radius: 11px;
+	background: var(--color-side-row);
 	color: inherit;
 	font-family: inherit;
-	font-size: clamp(1.4rem, 4.5vw, 2.75rem);
-	line-height: 1.2;
+	font-size: clamp(1.25rem, 6.2vw, 1.75rem);
+	font-weight: 500;
+	line-height: 1.25;
 	text-align: center;
 	transition:
 		border-color 200ms ease,
@@ -233,7 +268,7 @@ body {
 }
 
 .pomo-intention::placeholder {
-	color: color-mix(in oklab, currentcolor 40%, transparent);
+	color: var(--color-side-muted);
 }
 
 .pomo-intention:focus {
@@ -242,137 +277,49 @@ body {
 	box-shadow: 0 0 0 4px color-mix(in oklab, var(--pomo-accent) 25%, transparent);
 }
 
-.pomo.is-dance .pomo-clock {
-	animation: pomo-wobble 0.6s ease-in-out infinite alternate;
-	text-shadow:
-		4px 4px 0 #7b2cbf,
-		-4px -4px 0 #2ec4b6;
-}
-
-.pomo.is-dance .pomo-video-main {
-	animation: pomo-tilt 1.2s ease-in-out infinite alternate;
-}
-
-/* The column, not the window, is what the dance floor has to fit into: at lg
-   the sidebar takes 20rem of the window, and sizing the dancers in vw spilled
-   them over it. Containment also stops anything in this column from widening
-   the grid track past the page. */
-.pomo-column {
-	container-type: inline-size;
-}
-
-/* Seven dancers and six gaps come to 11.2 times the font size, so the upper
-   bound keeps the row inside the column it is measured against. */
-.pomo-dancers {
-	font-size: clamp(1.5rem, 8.5cqw, 5rem);
-	display: flex;
-	justify-content: center;
-	gap: 0.5em;
-	pointer-events: none;
-}
-
-.pomo-dancers span {
-	display: inline-block;
-	animation: pomo-bounce 0.5s ease-in-out infinite alternate;
-}
-
-.pomo-dancers span:nth-child(2n) {
-	animation-delay: -0.25s;
-	animation-name: pomo-spin-bounce;
-}
-
-.pomo-dancers span:nth-child(3n) {
-	animation-duration: 0.35s;
-}
-
-@keyframes pomo-gradient {
-	0% {
-		background-position: 0% 50%;
-	}
-	100% {
-		background-position: 400% 50%;
-	}
-}
-
-@keyframes pomo-hue {
-	to {
-		filter: hue-rotate(360deg);
-	}
-}
-
-@keyframes pomo-wobble {
-	from {
-		transform: rotate(-4deg) scale(1);
-	}
-	to {
-		transform: rotate(4deg) scale(1.08);
-	}
-}
-
-@keyframes pomo-tilt {
-	from {
-		transform: rotate(-1.5deg) translateY(-4px);
-	}
-	to {
-		transform: rotate(1.5deg) translateY(4px);
-	}
-}
-
-@keyframes pomo-bounce {
-	from {
-		transform: translateY(0);
-	}
-	to {
-		transform: translateY(-0.6em);
-	}
-}
-
-@keyframes pomo-spin-bounce {
-	from {
-		transform: translateY(0) rotate(-20deg);
-	}
-	to {
-		transform: translateY(-0.6em) rotate(20deg);
-	}
-}
+/* ---- less motion: the setting, and the system's ---- */
 
 .pomo.is-dance.is-calm {
 	--pomo-accent: #ffd166;
+}
+
+.pomo.is-calm .pomo-ground > .is-dance {
 	background: #3b2a52;
 }
 
 /* content:none removes the gradient layer outright, so it needs no animation reset */
-.pomo.is-dance.is-calm::before {
+.pomo.is-calm .pomo-ground > .is-dance::before {
 	content: none;
 }
 
-.pomo.is-dance.is-calm .pomo-clock {
-	animation: none;
-	text-shadow: none;
-}
-
-.pomo.is-dance.is-calm .pomo-video-main,
-.pomo.is-calm .pomo-dancers span,
+.pomo.is-calm .pomo-clock,
 .pomo.is-calm .pomo-ringing::after,
 .pomo.is-calm .pomo-breathe {
 	animation: none;
 }
 
+.pomo.is-calm .pomo-clock,
+.pomo.is-calm .pomo-video {
+	transition: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
-	.pomo.is-dance::before,
+	.pomo-ground > .is-dance::before,
 	.pomo.is-dance .pomo-clock,
-	.pomo.is-dance .pomo-video-main,
-	.pomo-dancers span,
 	.pomo-ringing::after,
 	.pomo-breathe {
 		animation: none;
+	}
+
+	.pomo-clock,
+	.pomo-video {
+		transition: none;
 	}
 }
 
 /* A yap break has no music, so it has no dance floor either. */
 .pomo.is-yap {
 	--pomo-accent: #57d3ad;
-	background: #132a25;
 	--color-side-row: #162924;
 	--color-side-row-on: #1c3630;
 	--color-side-pop: #162924;

@@ -15,6 +15,12 @@ describe('normalizeSettings', () => {
 		expect(normalizeSettings(null)).toEqual(DEFAULT_SETTINGS)
 		expect(normalizeSettings({ name: 'Em' })).toEqual({ ...DEFAULT_SETTINGS, name: 'Em' })
 	})
+	it('loads a save that still holds a setting there is no longer', () => {
+		expect(normalizeSettings({ name: 'Em', showLedger: false })).toEqual({
+			...DEFAULT_SETTINGS,
+			name: 'Em',
+		})
+	})
 	it('reduces playlist entries to ids and drops the unplayable ones', () => {
 		const s = normalizeSettings({
 			videos: {

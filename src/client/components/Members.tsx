@@ -107,10 +107,10 @@ function IntentionLine({
 				onClick={onSetIntention}
 				className="text-side-link border-side-link/50 self-start border-b border-dashed pb-px text-sm"
 			>
-				＋ set your intention
+				＋ set your task
 			</button>
 		)
-	return <span className="text-side-muted text-sm italic">no intention</span>
+	return <span className="text-side-muted text-sm italic">no task</span>
 }
 
 /**

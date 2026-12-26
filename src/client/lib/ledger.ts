@@ -1,7 +1,6 @@
 /**
  * The ledger: a person's own pomos, filed under work days. Lifted from
- * pomodance. It stays on this device until the general room exists
- * (tree/architecture.md, "The general room").
+ * pomodance. It stays on this device.
  */
 import type { Clock, Command } from '../../shared/clock'
 import { read, write } from './storage'

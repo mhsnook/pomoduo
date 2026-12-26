@@ -20,6 +20,8 @@ always="onePomoOpen filedStaysFiled ignoringChangesNothing noAnswerGuessed noAns
 pomos="noWorkLost noWorkTwice noWorkMerged timeIsRight"
 in_step="pressesAreAnswered devicesAgree"
 
+quint test lesserTest.qnt --main lesserTest --seed 1
+
 echo "smallProposed, withFailures, every run"
 quint verify instances.qnt --main smallProposed --step withFailures --backend tlc \
   --invariants $always $pomos $in_step everyMinuteCounted --verbosity 1

@@ -32,7 +32,7 @@ ledger that fits it. The one exception is a press that is never answered, below.
 | Promise                    | As built  | Here                                                                                        |
 | -------------------------- | --------- | ------------------------------------------------------------------------------------------- |
 | 1. Friend sees intention   | Not fully | Closes both known ways. A send in the gap between two rows can still show a line, as built. |
-| 3. Every pomo exactly once | Not fully | Holds unless a press is never answered. Two cases of time with no connection, below.        |
+| 3. Every pomo exactly once | Not fully | Holds unless a press is never answered. A pomo can have the wrong time in the cases below.  |
 | 4. Ignoring loses nothing  | Holds     | Holds. No clock change takes an answer back, where `numbered-work` weakened this.           |
 | 5. No answer guessed       | Holds     | Holds                                                                                       |
 | 6. Card needs no room      | Not fully | Holds                                                                                       |
@@ -133,6 +133,9 @@ one pomo with it (`endAddsOneTest`).
   the friend sees your next line in the break (`workOverAsItIsTold`). They see it even if
   you typed it after the room had left that work phase (`typedAsItsWorkIsSkipped`). The
   400 ms wait makes this unlikely and does not rule it out.
+- **A page closed until two sessions have ended** finds that the room has dropped the
+  time. The pomo is there once, and its time is taken as up to the end of its work phase,
+  as built (`overTwiceWhileAway`).
 - **Time away within a work phase** counts as worked if the page is back or the phase
   runs on, as built and as the docs say (`awayWithinWork`).
 
@@ -192,10 +195,12 @@ press is still there, with its pending presses and its cases for a row that arri
 
 ## What was checked
 
-- `check.sh`, which `pnpm spec` runs: every path above, and ten mistakes or lesser rules
-  put in on purpose. Each is noticed. The tests give the same results on both of Quint's
-  evaluators.
+- `check.sh`, which `pnpm spec` runs: every path above, and four mistakes put in on
+  purpose, one of them for each of rules 2, 3 and 4. Each is noticed. The tests give the
+  same results on both of Quint's evaluators. It takes about 6 seconds, where
+  5 was asked for.
 - `check-random.sh`, by hand:
+  - Six more mistakes and lesser rules, each noticed, in `lesserTest.qnt`.
   - Every run of a small model: one device, a friend who presses, four minutes, two
     presses, one line, one answer, and one press or answer lost. All of the promises held
     in 215,675 states.

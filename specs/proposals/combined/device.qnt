@@ -102,10 +102,16 @@ module device {
     ledger: ledgerFor(device, place),
   }
 
-  /// The page opens on this clock, with this row.
-  pure def opensOn(device: Device, place: Place, held: NumberedRow): Device =
+  /// The page opens on this clock, with this row. The clock can have gone on from the
+  /// row into a later work phase, by itself.
+  pure def opensOn(device: Device, place: Place, held: NumberedRow): Device = {
+    pure val ran =
+      if (place.work == held.work) minutesIn(held.ran, held.work)
+      else if (place.clock.phase == Work) elapsed(place.clock)
+      else place.clock.lengths.work
     shows({ ...device, shown: place.clock, held: held,
-      opened: { work: held.work, ran: minutesIn(held.ran, held.work) } }, place)
+      opened: { work: place.work, ran: ran } }, place)
+  }
 
   /// The command applied here, before the room has answered.
   pure def predicts(device: Device, command: Command, votes: Votes): Device =
@@ -142,8 +148,9 @@ module device {
   pure def rollsOver(device: Device, votes: Votes): Device =
     predicts(device, simply(Rollover), votes)
 
-  /// The page opens and reaches the room. Its details go out straight away. The saved
-  /// row still says how long a work phase ran that the room has no time for.
+  /// The page opens and reaches the room. Its details go out straight away. For a
+  /// work phase that the room has no time for any more, the saved row gives one: up to
+  /// now or to its end, whichever is first.
   pure def joins(device: Device, held: NumberedRow): Device = {
     ...opensOn(device, placeOf(held), { ...held, ran: merged(device.held.ran, held.ran) }),
     page: Live, owes: true, half: newHalf(device.half.micAllowed),

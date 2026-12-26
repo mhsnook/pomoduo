@@ -313,6 +313,26 @@ module scenarios {
     .then(tellsIntention("you")).then(tellsIntention("friend"))
     .then(does("you", start)).then(minutePasses)
 
+  /// The same, and the friend comes back first. That session ends too before you do.
+  run overTwiceWhileAway = init.then(does("you", start)).then(minutePasses)
+    .then(closesPage("you")).then(friendDoes(skip)).then(closesPage("friend"))
+    .then(emptyUntilItEnds).then(opensPage("friend")).then(closesPage("friend"))
+    .then(emptyUntilItEnds).then(opensPage("you")).then(tellsIntention("you"))
+  run emptyUntilItEnds = minutePasses.then(wakesIfDue).then(minutePasses).then(wakesIfDue)
+    .then(minutePasses).then(wakesIfDue)
+  action wakesIfDue = if (room.alarmIn <= 0) roomWakesUp else deviceMoves("you", devices.get("you"), spent)
+
+  /// The page closes in the first work phase, and opens a minute into the second with
+  /// no connection. Then it reloads with one.
+  run opensLaterThenReloads = init.then(does("you", start))
+    .then(closesPage("you")).then(losesConnection("you"))
+    .then(minutePasses).then(minutePasses)
+    .then(pageRollsOver("friend")).then(roomWakesUp).then(rowArrives("friend"))
+    .then(minutePasses)
+    .then(pageRollsOver("friend")).then(roomWakesUp).then(rowArrives("friend"))
+    .then(minutePasses).then(opensPage("you"))
+    .then(closesPage("you")).then(regainsConnection("you")).then(opensPage("you"))
+
   /// Work runs out with "you" alone in the room and no connection. This and the next
   /// are from `picture-not-record`.
   run workEndsAlone = workEndsAloneWith(NoFault)

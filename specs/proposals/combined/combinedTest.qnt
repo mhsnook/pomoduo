@@ -68,7 +68,6 @@ module combinedTest {
   run theCardNeedsNoConnectionTest = cardWithNoConnection.expect(and {
     ledgerOf("you").get(1).finished == SaidFinished, nextIntentionOf("you") != 0,
   })
-  run aReloadWithNoConnectionLosesTheCardTest = reloadWithNoConnection.expect(theCardIsGone)
   run aJumpBackReopensThePomoTest = jumpBackAndOn.expect(and {
     promise3Holds, ledgerOf("you").keys() == Set(1), ledgerOf("you").get(1).banked == 2,
   })
@@ -122,6 +121,18 @@ module combinedTest {
     ledgerOf("you").get(1).finished == SaidFinished, nextUpOf("you") == 0,
   })
 
+  // Rule 3: the room's last row is saved with the ledger
+
+  run aReloadWithNoConnectionKeepsTheCardTest = reloadWithNoConnection.expect(and {
+    not(theCardIsGone), cardOf("you") == 1, not(theLedgerIsBehindTheClock),
+  })
+  run theCardComesOnOpeningWithNoConnectionTest = opensInTheBreakWithNoConnection.expect(and {
+    cardOf("you") == 1, ledgerOf("you").get(1).banked == 2, answersStand,
+  })
+  run theCardComesAfterAReloadWithNoConnectionTest = workEndsAfterReload.expect(and {
+    cardOf("you") == 1, ledgerOf("you").get(1).banked == 2, answersStand,
+  })
+
   // One number is one pomo
 
   run jumpingBackOutAndInAgainIsOnePomoTest =
@@ -133,4 +144,5 @@ module combinedTest {
 
   run reopeningClearsAnswersTest =
     answeredThenBackAndOnWith(ReopeningClearsAnswers).expect(anAnswerIsTaken)
+  run rowIsNotSavedTest = reloadWithNoConnectionWith(RowIsNotSaved).expect(theCardIsGone)
 }

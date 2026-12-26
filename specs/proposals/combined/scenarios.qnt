@@ -129,7 +129,8 @@ module scenarios {
     .then(bothHear).then(bothHear)
 
   /// The page reloads in a break with the card up, and cannot reach the room.
-  run reloadWithNoConnection = cardIsUp.then(closesPage("you"))
+  run reloadWithNoConnection = reloadWithNoConnectionWith(NoFault)
+  run reloadWithNoConnectionWith(made: Fault): bool = cardIsUpWith(made).then(closesPage("you"))
     .then(losesConnection("you")).then(opensPage("you"))
 
   /// The connection goes with the card up. The card is answered all the same.
@@ -239,6 +240,18 @@ module scenarios {
   run answeredThenBackAndOnWith(made: Fault): bool = cardIsUpWith(made)
     .then(answers("you", 1, SaidFinished))
     .then(does("you", nudge(-1))).then(minutePasses).then(phaseEnds)
+
+  /// The page closes a minute into work, and opens with no connection when the work
+  /// is over. The card is one it has never shown.
+  run opensInTheBreakWithNoConnection = init.then(does("you", start)).then(minutePasses)
+    .then(closesPage("you")).then(losesConnection("you"))
+    .then(minutePasses).then(pageRollsOver("friend")).then(roomWakesUp)
+    .then(rowArrives("friend")).then(opensPage("you"))
+
+  /// The page opens with no connection a minute into work, and stays up to its end.
+  run workEndsAfterReload = init.then(does("you", start)).then(minutePasses)
+    .then(closesPage("you")).then(losesConnection("you")).then(opensPage("you"))
+    .then(minutePasses).then(pageRollsOver("you"))
 
   // What a run comes to, for the tests to expect.
 

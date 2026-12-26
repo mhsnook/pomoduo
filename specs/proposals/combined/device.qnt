@@ -19,6 +19,8 @@ module device {
     | IntentionDoesNotWait
     // Rule 2: a jump back into work clears the answers of its pomo, as built.
     | ReopeningClearsAnswers
+    // Rule 3: the page opens with no row saved, as built.
+    | RowIsNotSaved
     // A card left alone until work starts answers itself "Still going".
     | CardAnswersItself
     // A card left alone until work starts takes its pomo with it.
@@ -41,6 +43,7 @@ module device {
     shown: Clock,
     // the number of the work phase it shows, or shows the break after
     work: int,
+    // the room's last row, saved with the ledger
     held: NumberedRow,
     pending: Set[int],
     // this visit's presses, by which it knows its own rows
@@ -127,16 +130,26 @@ module device {
     half: newHalf(device.half.micAllowed),
   }
 
-  /// The page opens with no way to reach the room. It shows a clock at the top of
-  /// work until it joins, and the ledger stays as it was saved.
-  pure def waits(device: Device): Device =
-    { ...device, page: Connecting, shown: freshClock(device.shown.lengths),
-      work: device.ledger.at }
+  /// The page opens with no way to reach the room. It shows the saved row, and the
+  /// ledger is made right for it, as when joining.
+  pure def waits(device: Device, votes: Votes, fault: Fault): Device =
+    if (fault == RowIsNotSaved)
+      { ...device, page: Connecting, shown: freshClock(device.shown.lengths),
+        work: device.ledger.at }
+    else {
+      pure val place = caughtUp(placeOf(device.held), votes)
+      {
+        ...device,
+        page: Connecting, shown: place.clock, work: place.work,
+        ledger: reconciled(device.ledger, place.clock, place.work,
+          CatchingUp(device.held.row.ago), fault == IntentionDoesNotWait),
+      }
+    }
 
-  /// The page closes. What is saved stays, and the pomo goes on running.
+  /// The page closes. The ledger and the row stay, and the pomo goes on running.
   pure def shuts(device: Device): Device = {
     ...newDevice(device.shown.lengths, device.half.micAllowed),
-    online: device.online, ledger: device.ledger,
+    online: device.online, ledger: device.ledger, held: device.held,
   }
 
   pure def cardShows(device: Device): bool =
@@ -151,8 +164,8 @@ module device {
   /// A minute passes, for every clock the device holds.
   pure def deviceAged(device: Device): Device = {
     ...device,
-    shown: if (device.page == Live) aged(device.shown) else device.shown,
-    held: if (device.page == Live) heldAged(device.held) else device.held,
+    shown: if (device.page != Shut) aged(device.shown) else device.shown,
+    held: heldAged(device.held),
     inbox: device.inbox.foldl([], (rows, held) => rows.append(heldAged(held))),
     ledger: ledgerAged(device.ledger),
   }

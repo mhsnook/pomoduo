@@ -244,7 +244,7 @@ module pomoduo {
   }
 
   action pageRollsOver(id: str): bool = all {
-    devices.get(id).page == Live,
+    devices.get(id).page != Shut,
     isDue(devices.get(id).shown),
     deviceMoves(id, rollsOver(devices.get(id), votes, mistake), spent),
   }
@@ -320,7 +320,7 @@ module pomoduo {
     DEVICES.forall(id => {
       val device = devices.get(id)
       and {
-        device.page == Live implies not(isDue(device.shown)),
+        device.page != Shut implies not(isDue(device.shown)),
         device.requests == [],
         device.nothings == Set(),
         device.online implies device.inbox == [],
@@ -330,8 +330,8 @@ module pomoduo {
     }),
     {
       val working = room.row.clock.phase == Work and room.row.clock.running
-      def isUp(id) = devices.get(id).page == Live
-      def isThere(id) = isUp(id) and devices.get(id).online
+      def isUp(id) = devices.get(id).page != Shut
+      def isThere(id) = devices.get(id).page == Live and devices.get(id).online
       all {
         mistake' = mistake,
         room' = roomAged(room),
@@ -374,7 +374,8 @@ module pomoduo {
     all {
       device.page == Shut,
       moves(if (device.online) roomOpens(room, id) else room,
-        devices.put(id, if (device.online) joins(device, { row: room.row, work: number }, mistake) else waits(device)), [], spent),
+        devices.put(id, if (device.online) joins(device, { row: room.row, work: number }, mistake)
+          else waits(device, votes, mistake)), [], spent),
     }
   }
 
@@ -533,7 +534,7 @@ module pomoduo {
   /// shows, however it came to show it. Reconciling it again changes nothing.
   val ledgerFitsClock = DEVICES.forall(id => {
     val device = devices.get(id)
-    device.page == Live implies and {
+    device.page != Shut implies and {
       device.ledger
         == reconciled(device.ledger, device.shown, device.work, AsItHappens, false),
       device.shown.phase == Break implies openIds(device.ledger) == Set(),

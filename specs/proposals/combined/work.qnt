@@ -5,6 +5,7 @@
 /// as-built clock and room are used unchanged and it rides beside them here. In
 /// the app it would be a field of the clock row, written by `apply`.
 module work {
+  import vote.* from "../../vote"
   import clock.* from "../../clock"
   import session.* from "../../session"
 
@@ -41,4 +42,15 @@ module work {
     }).done
 
   pure def placeOf(held: NumberedRow): Place = { clock: held.row.clock, work: held.work }
+
+  /// Where this clock has got to with nobody there to roll it over. Four phases are
+  /// as many as end in any run here.
+  pure def caughtUp(place: Place, votes: Votes): Place =
+    1.to(4).fold(place, (so, _) =>
+      if (not(isDue(so.clock))) so
+      else {
+        pure val after = apply(so.clock, simply(Rollover), votes)
+        { clock: after,
+          work: numberAfter(so.work, so.clock, after, simply(Rollover), Numbered) }
+      })
 }

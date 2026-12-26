@@ -1,6 +1,6 @@
 #!/bin/sh
-# Random runs of the proposal with fixed seeds, for the promises to hold on, and
-# the as-built mistakes about filed pomos. `pnpm spec` does not run this. It takes
+# The mistakes put in on purpose, which the checks have to notice, and random runs
+# of the proposal with fixed seeds. `pnpm spec` does not run this. It takes
 # a few minutes, and the last part needs Java, as `specs/check-fully.sh` does.
 set -eu
 cd "$(dirname "$0")"
@@ -20,7 +20,8 @@ always="onePomoOpen filedStaysFiled ignoringChangesNothing noAnswerGuessed \
 pomos="noWorkLost noWorkTwice noWorkMerged"
 in_step="pressesAreAnswered devicesAgree"
 
-quint test numberedWorkTest.qnt --main mistakesTest --seed 1
+quint test variantsTest.qnt --main variantsTest --seed 1
+quint test mistakesTest.qnt --main mistakesTest --seed 1
 
 # With every page open, every minute is counted.
 runs proposed withDropouts $always $pomos $in_step everyMinuteCounted

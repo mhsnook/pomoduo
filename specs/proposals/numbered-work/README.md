@@ -160,10 +160,11 @@ gain is that the ledger depends on what the clock is and not on how it got there
 
 ## What was checked
 
-- `check.sh`, which `pnpm spec` runs: every path above, the new ones, and four
-  mistakes that the checks notice. Two are wrong numberings, one leaves the
-  ledger out when a press is answered, and one lets the intention move early.
-- `check-fully.sh`, by hand: random runs of 50 steps with two devices and with
+- `check.sh`, which `pnpm spec` runs: every path above, and the new ones.
+- `check-fully.sh`, by hand: seven mistakes that the checks notice. Two are wrong
+  numberings, one leaves the ledger out when a press is answered, one lets the
+  intention move early, and three are as-built ones about filed pomos.
+- Also there, random runs of 50 steps with two devices and with
   one. Promises 3, 4, 5 and `ledgerFitsClock` held with lost presses, lost
   answers, lost connections, reloads, picks and the call, and so did promise 1
   but for the path above (`friendSeesNothingAhead`). Every minute was counted

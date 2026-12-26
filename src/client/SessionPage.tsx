@@ -11,6 +11,7 @@ import {
 	SkipForward,
 } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react'
+import { flushSync } from 'react-dom'
 
 import {
 	isFresh,
@@ -315,6 +316,8 @@ function Session({
 		if (connection.getState().clock.endsAt === null) connection.press({ type: 'start' })
 	}, [ledgerReady, connection])
 
+	const focusIntention = () => document.getElementById('intention-input')?.focus()
+
 	// The ledger and the video react to the clock, whoever moved it.
 	const onChange = useEffectEvent((change: Extract<SessionEvent, { type: 'change' }>) => {
 		const { before, after, command } = change
@@ -325,7 +328,21 @@ function Session({
 		} else if (command.type === 'start') sounds.beep()
 		else sounds.click()
 		const at = { now: Date.now(), id: crypto.randomUUID() }
-		setLedger((l) => afterClockChange(l, change, at))
+		const jumpedBack = command.type === 'nudge' && command.deltaMs < 0
+		const typingNext = document.activeElement?.id === 'next-intention-input'
+		if (after.phase !== 'work' || jumpedBack || !typingNext) {
+			setLedger((l) => afterClockChange(l, change, at))
+			return
+		}
+		// Work starts mid-typing: the intention box takes over, with the space after
+		// the last word still there. It has to be on the page before it can be focused.
+		flushSync(() =>
+			setLedger((l) => {
+				const next = afterClockChange(l, change, at)
+				return l.nextIntention.trim() ? typeIntention(next, l.nextIntention) : next
+			}),
+		)
+		focusIntention()
 	})
 
 	/** Play or pause a player, remembering that the page asked for it. */
@@ -491,8 +508,6 @@ function Session({
 
 	const updateIntention = (value: string) => setLedger((l) => typeIntention(l, value))
 	const closeDayQuestion = () => setLedger((l) => ({ ...l, askDay: false }))
-
-	const focusIntention = () => document.getElementById('intention-input')?.focus()
 
 	const copyInvite = async () => {
 		await navigator.clipboard.writeText(location.href)

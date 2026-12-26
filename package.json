@@ -18,7 +18,9 @@
     "lint": "oxlint .",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
-    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test"
+    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test",
+    "spec": "specs/check.sh",
+    "spec:full": "specs/check-fully.sh"
   },
   "dependencies": {
     "@fontsource-variable/atkinson-hyperlegible-next": "^5.3.0",
@@ -38,6 +40,7 @@
   "devDependencies": {
     "@cloudflare/vite-plugin": "^1.54.9",
     "@cloudflare/vitest-plugin": "^1.10.0",
+    "@informalsystems/quint": "^0.35.1",
     "@tailwindcss/typography": "^0.5.20",
     "@tailwindcss/vite": "^4.3.3",
     "@types/node": "^26.5.1",

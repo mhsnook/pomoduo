@@ -39,7 +39,7 @@ describe('the reason under the vote', () => {
 		const yapBanked = after(['dance', 'yap'])
 		expect(read(['dance', 'yap'], yapBanked)).toEqual([
 			'yap',
-			'2 picks to 1, with 1 kept from last time.',
+			'2 picks to 1, with 1 kept.',
 		])
 		expect(read(['dance', 'dance'], yapBanked)).toEqual(['dance', '2 picks to 1.'])
 	})
@@ -47,7 +47,7 @@ describe('the reason under the vote', () => {
 	it('lets the bank speak for a room where nobody has picked', () => {
 		expect(read([null, null], after(['dance', 'yap']))).toEqual([
 			'yap',
-			'1 pick to 0, with 1 kept from last time.',
+			'1 pick to 0, with 1 kept.',
 		])
 	})
 })

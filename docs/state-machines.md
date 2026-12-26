@@ -327,8 +327,9 @@ day, so every first pomo of a Monday is taken together:
 - Its colour is the mean of the answers given, between the two nearest colours.
   A pomo without an answer counts towards the height and how pale the block is,
   not the colour. With no answers at all the block is an outline.
-- The time under a day is its total over the averaged weeks, divided by how many
-  weeks there are, so it can be less than the column's height.
+- The time under a day is what its blocks add up to: what the day comes to when
+  you get through all of it. Only the headline, Monday to Friday, allows for how
+  often you get that far.
 - The page says how many weeks are in the average, the dates they span, and the
   dates of the week left out. With no complete week it says it needs one.
 

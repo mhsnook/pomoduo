@@ -222,20 +222,20 @@ describe('averageWeek', () => {
 
 		const [monday, tuesday, ...rest] = average.days
 		// 1st: 25 25 25 25 20, answered fully, fully, mostly, not at all, barely
-		// 2nd: 25 25 30 10, answered mostly, barely, not at all, mostly
+		// 2nd: 25 25 30 10, which is 22.5 rounded, answered mostly, barely, not at all, mostly
 		expect(monday.places).toEqual([
 			{ weeks: 5, minutes: 24, answers: 4, onTask: 9 / 4 },
-			{ weeks: 4, minutes: 22.5, answers: 3, onTask: 5 / 3 },
+			{ weeks: 4, minutes: 23, answers: 3, onTask: 5 / 3 },
 		])
-		// 50 + 50 + 25 + 55 + 30, over five weeks
-		expect(monday.minutes).toBe(42)
+		// 24 + 23, what the two blocks add up to
+		expect(monday.minutes).toBe(47)
 		// 25 in four weeks, a day off in the fifth; fully, mostly, fully, fully
 		expect(tuesday).toEqual({
 			places: [{ weeks: 4, minutes: 25, answers: 4, onTask: 11 / 4 }],
-			minutes: 20,
+			minutes: 25,
 		})
 		expect(rest.every((d) => d.places.length === 0 && d.minutes === 0)).toBe(true)
-		// 13 pomos and 310 minutes over 25 working days
+		// 13 pomos and 310 minutes over 25 working days, the day off among them
 		expect(average.workingDay.pomos).toBeCloseTo(13 / 25)
 		expect(average.workingDay.minutes).toBeCloseTo(310 / 25)
 	})
@@ -320,7 +320,8 @@ describe('averageWeek', () => {
 			NOW,
 		)!
 		expect(all.days[0].places).toHaveLength(12)
-		expect(all.days[0].minutes).toBe(275)
+		// twelve places of 25, though only one week got past the tenth
+		expect(all.days[0].minutes).toBe(300)
 	})
 
 	it('gives a place nobody answered no colour, even among confirmed pomos', () => {

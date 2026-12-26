@@ -259,8 +259,7 @@ function Session({
 
 	const [editing, setEditing] = useState<Pomo | null>(null)
 	const [showSettings, setShowSettings] = useState(false)
-	const [historyOpen, setHistoryOpen] = useState(false)
-	const showHistory = historyOpen && settings.showLedger
+	const [showHistory, setShowHistory] = useState(false)
 	const [nameAsked, setNameAsked] = useState(false)
 	const [copied, setCopied] = useState(false)
 
@@ -326,7 +325,7 @@ function Session({
 	}, [ledgerReady, connection])
 
 	const focusIntention = () => {
-		flushSync(() => setHistoryOpen(false))
+		flushSync(() => setShowHistory(false))
 		document.getElementById('intention-input')?.focus()
 	}
 
@@ -519,7 +518,7 @@ function Session({
 	}
 
 	const toggleHistory = () => {
-		setHistoryOpen(!historyOpen)
+		setShowHistory(!showHistory)
 		// the header can be pressed from anywhere down the one-column page
 		columnRef.current?.scrollTo({ top: 0 })
 	}
@@ -572,19 +571,17 @@ function Session({
 					</h1>
 					{!clockInView && <HeaderClock clock={clock} serverNow={connection.serverNow} />}
 					<div className="flex flex-wrap gap-2.5 max-sm:gap-1.5">
-						{settings.showLedger && (
-							<HeaderButton testId="history-button" onClick={toggleHistory}>
-								<ChartColumn className="size-4 max-sm:hidden" />
-								{showHistory ? (
-									<>
-										<span className="max-sm:hidden">Back to the clock</span>
-										<span className="sm:hidden">Clock</span>
-									</>
-								) : (
-									'History'
-								)}
-							</HeaderButton>
-						)}
+						<HeaderButton testId="history-button" onClick={toggleHistory}>
+							<ChartColumn className="size-4 max-sm:hidden" />
+							{showHistory ? (
+								<>
+									<span className="max-sm:hidden">Back to the clock</span>
+									<span className="sm:hidden">Clock</span>
+								</>
+							) : (
+								'History'
+							)}
+						</HeaderButton>
 						<HeaderButton testId="invite-button" onClick={copyInvite}>
 							<LinkIcon className="size-4 max-sm:hidden" />
 							{copied ? (
@@ -808,9 +805,7 @@ function Session({
 								pomoNumber={pomoNumberOf(pomos, day)}
 							/>
 						)}
-						{settings.showLedger && (
-							<Ledger pomos={pomos} day={day} today={today} onEdit={setEditing} />
-						)}
+						<Ledger pomos={pomos} day={day} today={today} onEdit={setEditing} />
 					</aside>
 					<footer className="font-ui text-side-muted text-center text-xs max-lg:order-last lg:col-span-2 lg:row-start-3 lg:pt-1">
 						pomoduo, grown from{' '}
@@ -866,12 +861,6 @@ function Session({
 							/>
 						))}
 					</div>
-					<Toggle
-						testId="ledger-toggle"
-						label="Show your history"
-						checked={settings.showLedger}
-						onChange={(v) => updateSettings({ showLedger: v })}
-					/>
 					<Toggle
 						testId="less-motion-toggle"
 						label="Less motion"

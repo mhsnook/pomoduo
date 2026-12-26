@@ -185,13 +185,16 @@ module scenarios {
   run typesInStoppedWork = intoStoppedWork.then(typesIntention("you"))
     .then(tellsIntention("you")).then(does("you", start)).then(minutePasses)
 
-  /// The answer to "Still going" is given, and "Skip to break" then fails.
+  /// "Finished" is pressed on the card, and "Skip to break" then fails.
   run lostSkipAnswered = init.then(does("you", start)).then(minutePasses)
     .then(press("you", skip)).then(answers("you", 1, SaidFinished)).then(requestFails("you"))
 
   // What a run comes to, for the tests to expect.
 
+  /// Two of these say nothing until everything has arrived and no phase is due to
+  /// end, so that is asked for too.
   val promise3Holds = and {
+    DEVICES.forall(isSettled),
     noWorkLost, noWorkTwice, noWorkMerged, onePomoOpen, everyMinuteCounted, ledgerFitsClock,
   }
   val aPomoIsLost = not(noWorkLost)
@@ -208,4 +211,7 @@ module scenarios {
 
   def ledgerOf(id: str): int -> Pomo = devices.get(id).ledger.pomos
   def nextIntentionOf(id: str): int = devices.get(id).ledger.nextIntention
+  def friendSees(id: str): int = room.members.get(id).intention
+  /// The page has nothing to tell the room, so it cannot.
+  action tellsNothing(id: str): bool = tellsIntention(id).fail()
 }

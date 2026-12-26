@@ -31,7 +31,7 @@ import type { VoiceState } from './call'
 /** Something the page should react to, beyond re-rendering. */
 export type SessionEvent =
 	/** The clock changed: from a press here, a command from someone else, or a rollover. */
-	| { type: 'change'; before: Clock; after: Clock; command: Command['type'] }
+	| { type: 'change'; before: Clock; after: Clock; command: Command }
 	/** What the change asks of this device's video. Sent once per command. */
 	| { type: 'video'; effect: VideoEffect }
 	/** This device just joined: put both playlists where the clock says. */
@@ -219,7 +219,7 @@ export class SessionConnection {
 
 	private change(before: Clock, after: Clock, command: Command) {
 		this.setState({ clock: after })
-		this.emit({ type: 'change', before, after, command: command.type })
+		this.emit({ type: 'change', before, after, command })
 		this.emit({
 			type: 'video',
 			effect: videoEffect(before, after, command, this.serverNow()),

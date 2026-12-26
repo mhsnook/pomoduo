@@ -38,22 +38,23 @@ import { shownDialog } from './lib/dialogs'
 import { cn } from './lib/format'
 import {
 	afterClockChange,
-	byStart,
-	closeAbandoned,
+	afterJoin,
+	askedPomo,
 	dayLabel,
-	loadDay,
-	loadIntention,
-	type LedgerState,
-	newPomo,
-	pauseWork,
+	draftOf,
+	loadLedger,
+	openPomo,
 	type Pomo,
 	pomoNumberOf,
-	readPomos,
-	resolveDay,
-	resumeWork,
+	pressFinished,
+	saveAskingId,
 	saveDay,
+	saveEdit,
 	saveIntention,
+	saveNextIntention,
 	savePomos,
+	switchDay,
+	typeIntention,
 	workDayOf,
 } from './lib/ledger'
 import { type PlayerReport, reactionTo, type Told } from './lib/player'
@@ -231,22 +232,13 @@ function Session({
 		onVoice: connection.voice,
 	})
 
-	const [ledger, setLedger] = useState<LedgerState>(() => ({
-		pomos: readPomos(),
-		review: null,
-		askDay: false,
-	}))
-	const { pomos, review, askDay: askRollover } = ledger
-	const setPomos = (next: Pomo[] | ((pomos: Pomo[]) => Pomo[])) =>
-		setLedger((l) => ({ ...l, pomos: typeof next === 'function' ? next(l.pomos) : next }))
-	const setReview = (pomo: Pomo | null) => setLedger((l) => ({ ...l, review: pomo }))
-	const setAskRollover = (ask: boolean) => setLedger((l) => ({ ...l, askDay: ask }))
-	const [day, setDay] = useState(() => resolveDay(loadDay(), pomos, Date.now()))
-	// the saved intention belongs to the saved day; a new day starts blank
-	const [intention, setIntention] = useState(
-		() => startWith || (day === loadDay() ? loadIntention() : ''),
-	)
-	const current = pomos.find((p) => p.end === null) ?? null
+	const [ledger, setLedger] = useState(() => loadLedger(Date.now(), startWith))
+	const { pomos, day, intention, askingId, nextIntention, askDay } = ledger
+	const current = openPomo(pomos)
+	const [dismissedReviewId, setDismissedReviewId] = useState<string | null>(null)
+	const asked = askedPomo(ledger)
+	const askReview =
+		isBreak && asked !== null && !asked.confirmed && asked.id !== dismissedReviewId
 
 	// the session hears this member's name and intention once typing stops
 	useEffect(() => {
@@ -290,8 +282,8 @@ function Session({
 		settings: showSettings,
 		edit: editing !== null,
 		switch: confirmSwitch !== null,
-		review: review !== null,
-		day: askRollover,
+		review: askReview,
+		day: askDay,
 		name: askName,
 	})
 	const [playersReady, setPlayersReady] = useState(0)
@@ -306,43 +298,12 @@ function Session({
 	useEffect(() => savePomos(pomos), [pomos])
 	useEffect(() => saveDay(day), [day])
 	useEffect(() => saveIntention(intention), [intention])
+	useEffect(() => saveAskingId(askingId), [askingId])
+	useEffect(() => saveNextIntention(nextIntention), [nextIntention])
 
-	// Once the session's clock is known: end any pomo a closed tab left open,
-	// unless the clock is still in the work phase it belongs to; bring the worked
-	// time up to date; and open a pomo if the clock is already running work.
-	const joined = useRef(false)
+	// Arriving from the front page starts the pomo, once the ledger has caught up
+	// with the session's clock.
 	const [ledgerReady, setLedgerReady] = useState(false)
-	const onLive = useEffectEvent(() => {
-		const now = Date.now()
-		const inWork = clock.phase === 'work' && !isFresh(clock)
-		const tidy = closeAbandoned(pomos, clock.durations.work, inWork, now)
-		const open = tidy.find((p) => p.end === null)
-		if (open) {
-			const since = Math.min(now, lastChange?.stampedAt ?? now)
-			const caughtUp = running ? resumeWork(open, now) : pauseWork(open, since)
-			setPomos(tidy.map((p) => (p === open ? caughtUp : p)))
-			// the ledger files under the day of the pomo it carries on; the 4am
-			// question moves it on from there
-			setDay(open.day)
-		} else if (clock.phase === 'work' && running) {
-			setPomos([
-				...tidy,
-				newPomo({ id: crypto.randomUUID(), day, intention, now, running: true }),
-			])
-		} else {
-			setPomos(tidy)
-		}
-	})
-	useEffect(() => {
-		if (status !== 'live' || joined.current) return
-		joined.current = true
-		onLive()
-		setLedgerReady(true)
-	}, [status])
-
-	// Arriving from the front page starts the pomo. It waits for the catch-up
-	// above to land: pressing start in the same commit would open the pomo
-	// against the ledger as it stood before, and miss it.
 	const toStart = useRef(startWith !== undefined)
 	useEffect(() => {
 		if (!ledgerReady || !toStart.current) return
@@ -356,10 +317,11 @@ function Session({
 		if (after.phase !== before.phase) {
 			// a switch asked for in the phase that just ended has nothing left to switch
 			setConfirmSwitch(null)
+			setDismissedReviewId(null)
 			sounds.ring()
-		} else if (command === 'start') sounds.beep()
+		} else if (command.type === 'start') sounds.beep()
 		else sounds.click()
-		const at = { now: Date.now(), day, intention, id: crypto.randomUUID() }
+		const at = { now: Date.now(), id: crypto.randomUUID() }
 		setLedger((l) => afterClockChange(l, change, at))
 	})
 
@@ -418,9 +380,16 @@ function Session({
 		},
 	)
 
-	/** Joining: both playlists go where the shared clock says, once. */
+	/**
+	 * Joining, once: the ledger catches up with the shared clock, and both
+	 * playlists go where it says. The room's changes only start arriving after it.
+	 */
 	const onJoin = useEffectEvent(
 		({ clock: joinedAt, now }: Extract<SessionEvent, { type: 'join' }>) => {
+			const at = { now: Date.now(), id: crypto.randomUUID() }
+			const changedAt = connection.getState().lastChange?.stampedAt ?? at.now
+			setLedger((l) => afterJoin(l, { clock: joinedAt, changedAt }, at))
+			setLedgerReady(true)
 			const other = otherPhase(joinedAt.phase)
 			cue(joinedAt.phase, placeIn(joinedAt, now), joinedAt.endsAt !== null)
 			cue(other, Math.max(0, joinedAt.playlist[other]), false)
@@ -517,22 +486,8 @@ function Session({
 		setPlayersReady((n) => n + 1)
 	}
 
-	const updateIntention = (value: string) => {
-		setIntention(value)
-		if (current)
-			setPomos((ps) =>
-				ps.map((p) => (p.id === current.id ? { ...p, intention: value } : p)),
-			)
-	}
-
-	const finishReview = (note: string, confirmed: boolean, clearIntention: boolean) => {
-		if (review)
-			setPomos((ps) =>
-				ps.map((p) => (p.id === review.id ? { ...p, note, confirmed } : p)),
-			)
-		if (clearIntention) updateIntention('')
-		setReview(null)
-	}
+	const updateIntention = (value: string) => setLedger((l) => typeIntention(l, value))
+	const closeDayQuestion = () => setLedger((l) => ({ ...l, askDay: false }))
 
 	const focusIntention = () => document.getElementById('intention-input')?.focus()
 
@@ -845,13 +800,14 @@ function Session({
 				</Modal>
 			)}
 
-			{dialog === 'review' && review && (
+			{dialog === 'review' && asked && (
 				<ReviewDialog
-					pomo={review}
-					onDismiss={() =>
-						finishReview(review.note || review.intention, review.confirmed, false)
+					pomo={asked}
+					onDismiss={() => setDismissedReviewId(asked.id)}
+					onNote={(note) =>
+						setLedger((l) => saveEdit(l, asked, { ...draftOf(asked), note }))
 					}
-					onSave={(note, clearIntention) => finishReview(note, true, clearIntention)}
+					onAnswer={(finished) => setLedger((l) => pressFinished(l, finished))}
 				/>
 			)}
 
@@ -860,14 +816,15 @@ function Session({
 					pomo={editing}
 					otherInProgress={current !== null && current.id !== editing.id}
 					onDismiss={() => setEditing(null)}
-					onSave={(edited) => {
-						setPomos((ps) =>
-							ps.map((p) => (p.id === edited.id ? edited : p)).sort(byStart),
-						)
+					onSave={(draft) => {
+						setLedger((l) => saveEdit(l, editing, draft))
 						setEditing(null)
 					}}
 					onDelete={() => {
-						setPomos((ps) => ps.filter((p) => p.id !== editing.id))
+						setLedger((l) => ({
+							...l,
+							pomos: l.pomos.filter((p) => p.id !== editing.id),
+						}))
 						setEditing(null)
 					}}
 				/>
@@ -905,30 +862,19 @@ function Session({
 			)}
 
 			{dialog === 'day' && (
-				<Modal testId="rollover-dialog" onDismiss={() => setAskRollover(false)}>
+				<Modal testId="rollover-dialog" onDismiss={closeDayQuestion}>
 					<h2 className="font-display text-2xl">It’s past 4am</h2>
 					<p>
 						Still working late on {dayLabel(day)}, or is this {dayLabel(today)} now?
 					</p>
 					<div className="modal-action">
-						<button
-							type="button"
-							className="btn btn-outline"
-							onClick={() => setAskRollover(false)}
-						>
+						<button type="button" className="btn btn-outline" onClick={closeDayQuestion}>
 							Still {weekday(day)}
 						</button>
 						<button
 							type="button"
 							className="btn btn-primary"
-							onClick={() => {
-								setDay(today)
-								if (current)
-									setPomos((ps) =>
-										ps.map((p) => (p.id === current.id ? { ...p, day: today } : p)),
-									)
-								setAskRollover(false)
-							}}
+							onClick={() => setLedger((l) => switchDay(l, today))}
 						>
 							Switch to {weekday(today)}
 						</button>

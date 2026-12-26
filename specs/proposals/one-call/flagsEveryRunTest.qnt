@@ -5,7 +5,7 @@ module flagsEveryRunTest {
   import flags.* from "./flags"
 
   pure val everything = reached(_ => true)
-  /// Runs with none of the first three above in them.
+  /// Runs with none of the first three paths of `flagsTest.qnt` in them.
   pure def isPlain(both: Both): bool = and {
     not(both.flags.joining and not(both.clock.callOpen)),
     not(both.half.place == NotOn and both.flags.of.listening),

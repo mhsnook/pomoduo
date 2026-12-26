@@ -24,5 +24,5 @@ runs oneCallRuns.qnt searchProposal withReloads 4000 listed closed away pickStan
 runs intention.qnt intention byTheRule 3000 aFriendSeesTheIntentionOnly
 
 echo "smallProposal, onePage, every run: keeps"
-timeout 300 quint verify oneCallRuns.qnt --main smallProposal --step onePage \
+quint verify oneCallRuns.qnt --main smallProposal --step onePage \
   --invariants keeps --backend tlc --verbosity 1

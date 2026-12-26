@@ -66,6 +66,12 @@ module paths {
   /// On the call in one tab, you open another.
   run secondTab(having: Rules): bool = onTheCall(having).then(opensPage("yourOtherTab")).then(settles)
 
+  /// On the call in both tabs, you hang up in one.
+  run hangUpInOneTab(having: Rules): bool = onTheCall(having)
+    .then(opensPage("yourOtherTab")).then(usesCall("yourOtherTab", PicksUp))
+    .then(usesCall("yourOtherTab", MicAnswers(true))).then(settles)
+    .then(usesCall("yourOtherTab", HangsUp)).then(settles)
+
   /// You reload with a word on its way, and it arrives after the new page does.
   run wordFromBeforeAReload(having: Rules): bool = pickedUpOnly(having).then(says("you"))
     .then(closesPage("you")).then(opensPage("you"))

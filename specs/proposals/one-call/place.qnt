@@ -18,7 +18,8 @@ module place {
   type Half = { place: Place, mic: Mic }
 
   type Event =
-    | ClockMoves
+    // from the phase the device showed before
+    | ClockMoves(Phase)
     | PicksUp
     | HangsUp
     | AsksForMic
@@ -77,7 +78,9 @@ module place {
 
   /// One event, with the clock the device shows after it.
   pure def after(half: Half, event: Event, clock: Clock): Half = settled(match event {
-    | ClockMoves => half
+    // Work after a break is a new session with a new call, if the call is open.
+    | ClockMoves(from) =>
+        if (from == Break and clock.phase == Work) { ...half, place: Closed } else half
     | PicksUp => pickedUp(half)
     | HangsUp => if (isOn(half)) { ...half, place: HungUp } else half
     | AsksForMic => { ...half, mic: BeingAsked }

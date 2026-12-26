@@ -65,7 +65,7 @@ module oneCall {
     { ...page, half: after(page.half, event, page.shown) }
 
   pure def shows(page: Page, clock: Clock): Page =
-    does({ ...page, shown: clock }, ClockMoves)
+    does({ ...page, shown: clock }, ClockMoves(page.shown.phase))
 
   pure def saysAgain(page: Page): Page = if (onIt(page)) { ...page, told: Unsaid } else page
 
@@ -132,8 +132,9 @@ module oneCall {
     if (othersHere(id)) room else roomCloses(room, ownerOf(id))
 
   action opensPage(id: str): bool = {
-    val page = greets({ ...shutPage, open: true, half: { ...newHalf, mic: pages.get(id).half.mic } }
-      .shows(room.row.clock))
+    // its pick is the one on its row, if it is still on the roster
+    val page = greets({ ...shutPage, open: true, pick: room.members.get(ownerOf(id)).pick,
+      half: { ...newHalf, mic: pages.get(id).half.mic } }.shows(room.row.clock))
     all {
       not(pages.get(id).open),
       pages.get(id).online,

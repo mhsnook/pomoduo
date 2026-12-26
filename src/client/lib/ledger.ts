@@ -222,18 +222,6 @@ export function resolveDay(stored: string | null, pomos: Pomo[], now: number): s
 		: workDayOf(new Date(now))
 }
 
-/** The days behind the one being worked on, newest first, for the history. */
-export function pastDays(pomos: Pomo[], day: string): { day: string; pomos: Pomo[] }[] {
-	const days = new Map<string, Pomo[]>()
-	for (const pomo of pomos) {
-		if (pomo.day === day) continue
-		days.set(pomo.day, [...(days.get(pomo.day) ?? []), pomo])
-	}
-	return [...days.entries()]
-		.sort(([a], [b]) => b.localeCompare(a))
-		.map(([key, filed]) => ({ day: key, pomos: [...filed].sort(byStart) }))
-}
-
 /**
  * Which of its day's pomos the open one is, or the number the next one will
  * take. The open pomo can be filed under another day than the ledger's.

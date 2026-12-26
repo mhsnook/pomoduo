@@ -1,4 +1,5 @@
 import {
+	ChartColumn,
 	FastForward,
 	Link as LinkIcon,
 	Minus,
@@ -11,6 +12,7 @@ import {
 	SkipForward,
 } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react'
+import { flushSync } from 'react-dom'
 
 import {
 	isFresh,
@@ -23,6 +25,7 @@ import {
 } from '../shared/clock'
 import type { ClockRow } from '../shared/schema'
 import { Clock } from './components/Clock'
+import { History } from './components/History'
 import { Ledger } from './components/Ledger'
 import { PhaseGround } from './components/PhaseGround'
 import { PhaseVideo } from './components/PhaseVideo'
@@ -256,6 +259,8 @@ function Session({
 
 	const [editing, setEditing] = useState<Pomo | null>(null)
 	const [showSettings, setShowSettings] = useState(false)
+	const [historyOpen, setHistoryOpen] = useState(false)
+	const showHistory = historyOpen && settings.showLedger
 	const [nameAsked, setNameAsked] = useState(false)
 	const [copied, setCopied] = useState(false)
 
@@ -495,7 +500,10 @@ function Session({
 	const updateIntention = (value: string) => setLedger((l) => typeIntention(l, value))
 	const closeDayQuestion = () => setLedger((l) => ({ ...l, askDay: false }))
 
-	const focusIntention = () => document.getElementById('intention-input')?.focus()
+	const focusIntention = () => {
+		flushSync(() => setHistoryOpen(false))
+		document.getElementById('intention-input')?.focus()
+	}
 
 	const copyInvite = async () => {
 		await navigator.clipboard.writeText(location.href)
@@ -526,9 +534,25 @@ function Session({
 			/>
 			<div className="grid flex-1 gap-6 p-6 lg:grid-cols-[1fr_20rem]">
 				<div className="mx-auto flex w-full max-w-4xl min-w-0 flex-col items-center gap-5">
-					<header className="flex w-full items-center justify-between gap-2.5">
+					<header className="flex w-full flex-wrap items-center justify-between gap-2.5">
 						<h1 className="text-[22px] font-bold tracking-tight">🍅 pomoduo</h1>
-						<div className="flex shrink-0 gap-2.5">
+						<div className="flex flex-wrap gap-2.5">
+							{settings.showLedger && (
+								<HeaderButton
+									testId="history-button"
+									onClick={() => setHistoryOpen(!historyOpen)}
+								>
+									<ChartColumn className="size-4" />
+									{showHistory ? (
+										<>
+											<span className="max-sm:hidden">Back to the clock</span>
+											<span className="sm:hidden">Clock</span>
+										</>
+									) : (
+										'History'
+									)}
+								</HeaderButton>
+							)}
 							<HeaderButton testId="invite-button" onClick={copyInvite}>
 								<LinkIcon className="size-4" />
 								{copied ? 'Link copied' : 'Invite'}
@@ -543,8 +567,10 @@ function Session({
 						</div>
 					</header>
 
+					{showHistory && <History pomos={pomos} onEdit={setEditing} />}
+
 					{!isBreak && (
-						<div className="w-full max-w-[640px]">
+						<div hidden={showHistory} className="w-full max-w-[640px]">
 							<IntentionInput
 								testId="intention-input"
 								label="What are you working on?"
@@ -558,6 +584,7 @@ function Session({
 
 					<div
 						data-testid="timer-controls"
+						hidden={showHistory}
 						className="flex w-full flex-col items-center gap-2"
 					>
 						<Clock
@@ -763,7 +790,7 @@ function Session({
 					</div>
 					<Toggle
 						testId="ledger-toggle"
-						label="Show the ledger"
+						label="Show your history"
 						checked={settings.showLedger}
 						onChange={(v) => updateSettings({ showLedger: v })}
 					/>

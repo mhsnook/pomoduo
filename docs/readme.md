@@ -14,7 +14,8 @@ dance break, with one clock shared by everyone in a session.
 - When the break is over there is no awkward "we should get back to work now":
   the call cuts, and the work track picks up where it left off.
 - Set an intention for each pomo, and get back a ledger at the end of the day
-  of how you actually spent your time.
+  of how you actually spent your time. History shows it a week at a time, or as
+  an average of your last few weeks.
 
 ## Where it runs
 

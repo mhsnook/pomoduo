@@ -1,7 +1,7 @@
 # pomoduo
 
 A pomodoro timer for coworking with a friend. Solo works; duo is the point.
-This file is the vocabulary we have settled. The theory lives in `tree/`.
+This file is the vocabulary we have settled.
 
 ## Language
 

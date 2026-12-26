@@ -3,94 +3,89 @@
 /// for as long as it does.
 module oneCallTest {
   import rules.* from "./rules"
-  import paths(WITH = AS_BUILT) as asBuilt from "./paths"
-  import paths(WITH = IDEA_TWO) as sayingAgain from "./paths"
-  import paths(WITH = IDEA_THREE) as refusing from "./paths"
-  import paths(WITH = BOTH_IDEAS) as both from "./paths"
-  import paths(WITH = PROPOSAL) as proposal from "./paths"
+  import paths.* from "./paths"
 
   // As built. The first four are also in `roomCheck.qnt`.
 
   run asBuiltALostSocketLeavesTheHalvesApartTest =
-    asBuilt::lostSocket.expect(asBuilt::theHalvesAreApart)
+    lostSocket(AS_BUILT).expect(theHalvesAreApart)
   run asBuiltALongLostSocketLeavesYouOffTheRosterTest =
-    asBuilt::longLostSocket.expect(not(asBuilt::youAreListed))
+    longLostSocket(AS_BUILT).expect(not(youAreListed))
   run asBuiltALateWordPutsYouOnAClosedCallTest =
-    asBuilt::wordAfterClosing.expect(not(asBuilt::nobodyIsOnAClosedCall))
+    wordAfterClosing(AS_BUILT).expect(not(nobodyIsOnAClosedCall))
   run asBuiltALateWordPutsYouOnTheCallWhileAwayTest =
-    asBuilt::wordAfterLeaving.expect(not(asBuilt::nobodyAwayIsOnTheCall))
+    wordAfterLeaving(AS_BUILT).expect(not(nobodyAwayIsOnTheCall))
   run asBuiltALongLostSocketLosesYourPickTest =
-    asBuilt::longLostSocket.expect(not(asBuilt::yourPickStands))
+    longLostSocket(AS_BUILT).expect(not(yourPickStands))
   run asBuiltAnEarlyWordIsKeptTest =
-    asBuilt::wordBeforeOpening.expect(asBuilt::theHalvesAgree and asBuilt::youAreOnTheCall)
+    wordBeforeOpening(AS_BUILT).expect(theHalvesAgree and youAreOnTheCall)
   run asBuiltWordsOutOfOrderLeaveTheHalvesApartTest =
-    asBuilt::wordsOutOfOrder.expect(asBuilt::theHalvesAreApart)
+    wordsOutOfOrder(AS_BUILT).expect(theHalvesAreApart)
   run asBuiltAWordFromTheLastCallPutsYouOnThisOneTest =
-    asBuilt::wordFromTheLastCall.expect(asBuilt::theHalvesAreApart)
+    wordFromTheLastCall(AS_BUILT).expect(theHalvesAreApart)
   run asBuiltASecondTabChangesNothingTest =
-    asBuilt::secondTab.expect(asBuilt::theHalvesAgree)
+    secondTab(AS_BUILT).expect(theHalvesAgree)
 
   // Idea 2 on its own: everything again on each new socket
 
   run sayingAgainKeepsTheHalvesTogetherTest =
-    sayingAgain::lostSocket.expect(sayingAgain::theHalvesAgree and sayingAgain::youAreOnTheCall)
+    lostSocket(IDEA_TWO).expect(theHalvesAgree and youAreOnTheCall)
   run sayingAgainPutsYouBackOnTheRosterTest =
-    sayingAgain::longLostSocket.expect(sayingAgain::youAreListed and sayingAgain::yourPickStands)
+    longLostSocket(IDEA_TWO).expect(youAreListed and yourPickStands)
   run sayingAgainStillPutsYouOnAClosedCallTest =
-    sayingAgain::wordAfterClosing.expect(not(sayingAgain::nobodyIsOnAClosedCall))
+    wordAfterClosing(IDEA_TWO).expect(not(nobodyIsOnAClosedCall))
   run sayingAgainStillPutsYouOnTheCallWhileAwayTest =
-    sayingAgain::wordAfterLeaving.expect(not(sayingAgain::nobodyAwayIsOnTheCall))
+    wordAfterLeaving(IDEA_TWO).expect(not(nobodyAwayIsOnTheCall))
 
   // Idea 3 on its own: the room refuses a place that cannot be
 
   run refusingKeepsAClosedCallEmptyTest =
-    refusing::wordAfterClosing.expect(refusing::nobodyIsOnAClosedCall)
+    wordAfterClosing(IDEA_THREE).expect(nobodyIsOnAClosedCall)
   run refusingKeepsTheAwayOffTheCallTest =
-    refusing::wordAfterLeaving.expect(refusing::nobodyAwayIsOnTheCall)
+    wordAfterLeaving(IDEA_THREE).expect(nobodyAwayIsOnTheCall)
   run refusingStillLeavesTheHalvesApartTest =
-    refusing::lostSocket.expect(refusing::theHalvesAreApart)
+    lostSocket(IDEA_THREE).expect(theHalvesAreApart)
   /// New with idea 3, and idea 2 does not mend it.
   run refusingAnEarlyWordLeavesYouOffTheCallTest =
-    refusing::wordBeforeOpening.expect(refusing::theHalvesAreApart)
+    wordBeforeOpening(IDEA_THREE).expect(theHalvesAreApart)
   run bothIdeasStillLoseAnEarlyWordTest =
-    both::wordBeforeOpening.expect(both::theHalvesAreApart)
+    wordBeforeOpening(BOTH_IDEAS).expect(theHalvesAreApart)
   run bothIdeasStillTakeWordsOutOfOrderTest =
-    both::wordsOutOfOrder.expect(both::theHalvesAreApart)
+    wordsOutOfOrder(BOTH_IDEAS).expect(theHalvesAreApart)
   run bothIdeasStillTakeAWordFromTheLastCallTest =
-    both::wordFromTheLastCall.expect(both::theHalvesAreApart)
+    wordFromTheLastCall(BOTH_IDEAS).expect(theHalvesAreApart)
 
   // The proposal: ideas 2 and 3, a page saying its place again when the room's call
   // opens, and one word at a time
 
   run aLostSocketTest =
-    proposal::lostSocket.expect(proposal::theHalvesAgree and proposal::youAreOnTheCall)
+    lostSocket(PROPOSAL).expect(theHalvesAgree and youAreOnTheCall)
   run aLongLostSocketTest =
-    proposal::longLostSocket.expect(proposal::youAreListed and proposal::yourPickStands)
+    longLostSocket(PROPOSAL).expect(youAreListed and yourPickStands)
   run aWordAfterClosingTest =
-    proposal::wordAfterClosing.expect(proposal::nobodyIsOnAClosedCall)
+    wordAfterClosing(PROPOSAL).expect(nobodyIsOnAClosedCall)
   run aWordAfterLeavingTest =
-    proposal::wordAfterLeaving.expect(proposal::nobodyAwayIsOnTheCall)
+    wordAfterLeaving(PROPOSAL).expect(nobodyAwayIsOnTheCall)
   run aWordBeforeOpeningTest =
-    proposal::wordBeforeOpening.expect(proposal::theHalvesAgree and proposal::youAreOnTheCall)
+    wordBeforeOpening(PROPOSAL).expect(theHalvesAgree and youAreOnTheCall)
   run wordsOutOfOrderTest =
-    proposal::wordsOutOfOrder.expect(proposal::theHalvesAgree)
+    wordsOutOfOrder(PROPOSAL).expect(theHalvesAgree)
   run aWordFromTheLastCallTest =
-    proposal::wordFromTheLastCall.expect(proposal::theHalvesAgree)
+    wordFromTheLastCall(PROPOSAL).expect(theHalvesAgree)
   run aSecondTabTest =
-    proposal::secondTab.expect(proposal::theHalvesAgree and proposal::youAreOnTheCall)
+    secondTab(PROPOSAL).expect(theHalvesAgree and youAreOnTheCall)
   /// Still open. The new page does not know of the old one's word.
   run aWordFromBeforeAReloadLeavesTheHalvesApartTest =
-    proposal::wordFromBeforeAReload.expect(proposal::theHalvesAreApart)
+    wordFromBeforeAReload(PROPOSAL).expect(theHalvesAreApart)
 }
 
 /// The proposal with one mistake in it. The check has to notice.
 module oneCallMistakesTest {
   import rules.* from "./rules"
-  import paths(WITH = OFF_TOO) as saysOffToo from "./paths"
-  import paths(WITH = NEVER_REFUSES) as neverRefuses from "./paths"
+  import paths.* from "./paths"
 
   run sayingOffTooLetsASecondTabTakeYouOffTest =
-    saysOffToo::secondTab.expect(saysOffToo::theHalvesAreApart)
+    secondTab(OFF_TOO).expect(theHalvesAreApart)
   run neverRefusingPutsYouOnAClosedCallTest =
-    neverRefuses::wordAfterClosing.expect(not(neverRefuses::nobodyIsOnAClosedCall))
+    wordAfterClosing(NEVER_REFUSES).expect(not(nobodyIsOnAClosedCall))
 }

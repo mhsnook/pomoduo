@@ -13,10 +13,6 @@ module oneCall {
   import room.* from "./room"
   import rules.* from "./rules"
 
-  const RULES: Rules
-  /// Whether a word or a press can reach the room after a later change.
-  const CROSSING: bool
-
   /// What a page last told the room of its place. `Unsaid` is one to say again.
   type Told = ToldOn | ToldOff | Unsaid
 
@@ -37,6 +33,8 @@ module oneCall {
 
   type Word = { page: str, on: bool }
 
+  /// Which ideas this run has. It is set at the start and never changes.
+  var rules: Rules
   var room: Room
   var pages: str -> Page
   var words: Set[Word]
@@ -72,19 +70,19 @@ module oneCall {
   pure def saysAgain(page: Page): Page = if (onIt(page)) { ...page, told: Unsaid } else page
 
   /// A clock row reaches a page.
-  pure def hearsRow(page: Page, wasOpen: bool, clock: Clock): Page =
+  def hearsRow(page: Page, wasOpen: bool, clock: Clock): Page =
     if (not(page.open)) page
     else if (not(page.online)) { ...page, missed: page.missed.append(clock) }
     else {
       pure val now = shows(page, clock)
-      if (RULES.againWhenOpen and not(wasOpen) and clock.callOpen) saysAgain(now) else now
+      if (rules.againWhenOpen and not(wasOpen) and clock.callOpen) saysAgain(now) else now
     }
 
   /// A page's socket opens, once it has heard every row it missed.
-  pure def greets(page: Page): Page = {
+  def greets(page: Page): Page = {
     pure val caughtUp = page.missed.foldl({ ...page, missed: [] }, (now, clock) => shows(now, clock))
-    if (RULES.greeting == SaysOffToo) { ...caughtUp, told: Unsaid }
-    else if (RULES.greeting == SaysWhereItIs) saysAgain(caughtUp)
+    if (rules.greeting == SaysOffToo) { ...caughtUp, told: Unsaid }
+    else if (rules.greeting == SaysWhereItIs) saysAgain(caughtUp)
     else caughtUp
   }
 
@@ -96,14 +94,14 @@ module oneCall {
 
   // The room
 
-  pure def hearsVoice(held: Room, id: str, on: bool): Room =
-    if (RULES.refuses) roomTakesVoice(held, id, on) else roomHearsVoice(held, id, on)
+  def hearsVoice(held: Room, id: str, on: bool): Room =
+    if (rules.refuses) roomTakesVoice(held, id, on) else roomHearsVoice(held, id, on)
 
   /// The details a new socket brings with it. As built a page sends them when it
   /// first opens, and when a connection comes back it sends nothing.
-  pure def hearsGreeting(held: Room, id: str, page: Page, first: bool): Room = {
-    pure val listed = if (first or RULES.greeting != SaysNothing) roomHearsIntention(held, id, 0) else held
-    if (RULES.greeting == SaysNothing or page.pick == NoPick) listed
+  def hearsGreeting(held: Room, id: str, page: Page, first: bool): Room = {
+    val listed = if (first or rules.greeting != SaysNothing) roomHearsIntention(held, id, 0) else held
+    if (rules.greeting == SaysNothing or page.pick == NoPick) listed
     else roomHearsPick(listed, id, page.pick)
   }
 
@@ -111,6 +109,7 @@ module oneCall {
 
   /// Every step ends here. `rows` are the clock rows the room wrote.
   action moves(newRoom: Room, newPages: str -> Page, rows: List[Row], newWords: Set[Word]): bool = all {
+    rules' = rules,
     room' = wiped(newRoom),
     pages' = PAGES.mapBy(id =>
       rows.foldl({ page: newPages.get(id), wasOpen: room.row.clock.callOpen }, (heard, row) => {
@@ -120,7 +119,8 @@ module oneCall {
     words' = newWords,
   }
 
-  action init = all {
+  action begins(having: Rules): bool = all {
+    rules' = having,
     room' = newRoom(MEMBERS, LENGTHS),
     pages' = PAGES.mapBy(_ => shutPage),
     words' = Set(),
@@ -184,7 +184,7 @@ module oneCall {
       allSaid,
       page.open, page.online, page.sent == [],
       takes(page.shown, command),
-      if (CROSSING) moves(room, pages.put(id, { ...page, sent: [command] }
+      if (rules.crossing) moves(room, pages.put(id, { ...page, sent: [command] }
         .shows(apply(page.shown, command, votesIn(room.members)))), [], words)
       else all {
         handled.room.row.clock.left <= 3,
@@ -212,7 +212,7 @@ module oneCall {
     val page = pages.get(id)
     all {
       page.open,
-      CROSSING or not(page.online),
+      rules.crossing or not(page.online),
       isDue(page.shown),
       moves(room, pages.put(id,
         page.shows(apply(page.shown, simply(Rollover), votesIn(room.members)))), [], words),
@@ -247,7 +247,7 @@ module oneCall {
       needsSaying(page),
       not(page.waiting),
       if (not(page.online)) moves(room, pages.put(id, told), [], words)
-      else if (CROSSING) moves(room, pages.put(id, { ...told, waiting: RULES.oneAtATime }), [],
+      else if (rules.crossing) moves(room, pages.put(id, { ...told, waiting: rules.oneAtATime }), [],
         words.union(Set({ page: id, on: on })))
       else moves(hearsVoice(room, ownerOf(id), on), pages.put(id, told), [], words),
     }

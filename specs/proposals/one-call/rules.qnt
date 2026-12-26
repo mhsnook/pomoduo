@@ -18,15 +18,21 @@ module rules {
     againWhenOpen: bool,
     // a page waits for one word to be answered before it sends the next
     oneAtATime: bool,
+    // whether a word or a press can reach the room after a later change
+    crossing: bool,
   }
 
-  pure val AS_BUILT: Rules =
-    { greeting: SaysNothing, refuses: false, againWhenOpen: false, oneAtATime: false }
+  pure val AS_BUILT: Rules = {
+    greeting: SaysNothing, refuses: false, againWhenOpen: false, oneAtATime: false,
+    crossing: true,
+  }
   pure val IDEA_TWO: Rules = { ...AS_BUILT, greeting: SaysWhereItIs }
   pure val IDEA_THREE: Rules = { ...AS_BUILT, refuses: true }
   pure val BOTH_IDEAS: Rules = { ...IDEA_TWO, refuses: true }
-  pure val PROPOSAL: Rules =
-    { greeting: SaysWhereItIs, refuses: true, againWhenOpen: true, oneAtATime: true }
+  pure val PROPOSAL: Rules = {
+    greeting: SaysWhereItIs, refuses: true, againWhenOpen: true, oneAtATime: true,
+    crossing: true,
+  }
 
   // The proposal with one mistake in it
   pure val OFF_TOO: Rules = { ...PROPOSAL, greeting: SaysOffToo }

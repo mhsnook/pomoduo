@@ -10,8 +10,8 @@ Everything pomodance does today, unchanged in spirit:
 - You type an intention and press start. A 25 minute pomo runs with a work
   playlist. When it ends, a 5 minute break runs with a break playlist and the
   page turns into a dance floor.
-- When a pomo ends you [review it](rules.md#the-review): say whether you
-  finished and how on task you were, write what is next, and add a note. Pomos file into a ledger under a work day that rolls over
+- When a pomo ends you review it: keep the intention or say you are done with
+  it, and add a note. Pomos file into a ledger under a work day that rolls over
   at 4am.
 - The timer survives a reload. You can nudge and scrub the clock, and the
   soundtrack follows.

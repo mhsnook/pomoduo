@@ -211,9 +211,9 @@ export function straddlesRollover(currentDay: string | null, pomos: Pomo[], now:
 }
 
 /**
- * The day a visit files its pomos under. A saved day that is no longer today's
- * only survives while the late-night session that made it is still going; every
- * other visit starts on a fresh day.
+ * The day to file under, worked out when a visit starts and whenever a pomo
+ * opens. A day that is no longer today's only survives while the late-night
+ * session that made it is still going.
  */
 export function resolveDay(stored: string | null, pomos: Pomo[], now: number): string {
 	return stored && straddlesRollover(stored, pomos, now)
@@ -404,6 +404,21 @@ export const typeNextIntention = (
 	nextIntention: string,
 ): LedgerState => ({ ...ledger, nextIntention })
 
+/** Opens a pomo with the clock running, asking about its work day when 4am has just passed. */
+function startPomo(
+	ledger: LedgerState,
+	{ now, id }: { now: number; id: string },
+): LedgerState {
+	const { pomos, intention } = ledger
+	const day = resolveDay(ledger.day, pomos, now)
+	return {
+		...ledger,
+		day,
+		pomos: [...pomos, newPomo({ id, day, intention, now, running: true })],
+		askDay: straddlesRollover(ledger.day, pomos, now),
+	}
+}
+
 export type ClockChange = { before: Clock; after: Clock; command: Command }
 
 /** Work ended: the open pomo closes and is asked about, or is dropped if it barely ran. */
@@ -493,11 +508,7 @@ export function afterClockChange(
 	if (open && !running && wasRunning)
 		return { ...next, pomos: replacePomo(next.pomos, pauseWork(open, now)) }
 	if (open || !running) return next
-	return {
-		...next,
-		pomos: [...next.pomos, newPomo({ ...next, id, now, running })],
-		askDay: next.askDay || straddlesRollover(next.day, next.pomos, now),
-	}
+	return startPomo(next, { now, id })
 }
 
 /**
@@ -533,7 +544,7 @@ export function afterJoin(
 		}
 	}
 	if (clock.phase !== 'work' || !running) return next
-	return { ...next, pomos: [...next.pomos, newPomo({ ...next, id, now, running })] }
+	return startPomo(next, { now, id })
 }
 
 /** The answer to the 4am question: the ledger and its open pomo move to `day`. */

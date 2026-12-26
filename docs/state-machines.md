@@ -240,7 +240,8 @@ device so a reload keeps them:
   a jump back out of the work that follows.
 
 All three belong to the saved work day, as the intention does: a visit that
-starts a new day starts without any of them. A line typed on the front page
+starts a new day starts without any of them. A day that starts mid-visit is
+under [The work day](#the-work-day). A line typed on the front page
 starts fresh too. It becomes the intention, and nothing is being asked about.
 With that line left blank the visit joins as any other does.
 
@@ -323,10 +324,31 @@ pomo is for. So a device that comes back in a later work phase carries on with
 the old pomo, and counts the time it was away as worked. A pomo paused by
 `reset` closes if the page reloads before the clock starts again.
 
-The pomo is filed under a work day. A visit takes today's day unless a
-late-night session on the saved day is still going. A pomo that opens across
-4am within three hours of the last one asks which day it belongs to;
-switching moves the open pomo too.
+### The work day
+
+Each pomo is filed under a work day, which rolls over at 4am. The ledger holds
+the day being worked on, saved on the device. It is worked out when a visit
+starts and again whenever a pomo opens, by a press or on joining, so a tab left
+open overnight files the morning's pomos under the new day:
+
+| When a pomo opens, the day being worked on is                             | The pomo and the ledger take | The day question |
+| ------------------------------------------------------------------------- | ---------------------------- | ---------------- |
+| today's                                                                   | that day                     | not asked        |
+| an earlier one, and its last pomo ended less than three hours ago         | that day                     | asked            |
+| an earlier one, and its last pomo is longer ago than that, or it has none | today's                      | not asked        |
+
+- The answer "switch" moves the ledger and the open pomo to today's day. No
+  other pomo moves.
+- A pomo that is carried on, resumed or reopened keeps its day.
+- 4am passing changes nothing by itself. Until a pomo opens, the side column
+  shows the earlier day and its count.
+- Decided: a reload on a new day blanks the intention, and a tab left open
+  across the day keeps it, because it may have been typed that morning. A next
+  intention that becomes the intention is kept the same way. So after a card
+  nobody answered, with no next intention typed, the first pomo of the new day
+  opens with the earlier day's intention.
+- No pomo is being asked about by the time a pomo opens, and a jump back never
+  asks about one from an earlier day.
 
 ## Keeping devices in step
 

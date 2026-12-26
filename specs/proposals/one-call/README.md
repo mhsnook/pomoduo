@@ -71,8 +71,8 @@ where the flags are but for the differences below.
 
 ### Failures closed, and left
 
-Closed: the four invariants, on their named paths and on every run of the small
-model below; the two orders of arrival that break `halvesAgree` as built; and a
+Closed: the four as-built failures, on their named paths and on every run of the
+small model below, which has no reloads and no second tab; the two orders of arrival that break `halvesAgree` as built; and a
 break vote's pick that was lost with the roster.
 
 Introduced by the ideas as put, and closed by the added rules:

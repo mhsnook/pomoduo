@@ -570,13 +570,7 @@ function Session({
 					>
 						🍅 pomoduo
 					</h1>
-					{!clockInView && (
-						<HeaderClock
-							clock={clock}
-							serverNow={connection.serverNow}
-							isBreak={isBreak}
-						/>
-					)}
+					{!clockInView && <HeaderClock clock={clock} serverNow={connection.serverNow} />}
 					<div className="flex flex-wrap gap-2.5 max-sm:gap-1.5">
 						{settings.showLedger && (
 							<HeaderButton testId="history-button" onClick={toggleHistory}>
@@ -662,12 +656,7 @@ function Session({
 							hidden={showHistory}
 							className="flex w-full flex-col items-center gap-2 max-lg:order-3 max-sm:flex-row max-sm:items-start max-sm:flex-wrap max-sm:justify-between max-sm:gap-x-0"
 						>
-							<Clock
-								ref={clockRef}
-								clock={clock}
-								serverNow={connection.serverNow}
-								isBreak={isBreak}
-							/>
+							<Clock ref={clockRef} clock={clock} serverNow={connection.serverNow} />
 							<div className="flex flex-wrap items-start justify-center gap-1 max-sm:contents">
 								<TransportButton
 									id="pomo-reset"

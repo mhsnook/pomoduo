@@ -440,9 +440,9 @@ header is never over a player. Whenever the big clock is out of view, for having
 scrolled away or because History is open, the header shows the time left in
 place of the app's name. Pressing "History" or "Clock" goes back to the top.
 
-Below 640 px the card asks one thing at a time: "Did you finish?", then "Stayed
-on task?", then "Next up". What is answered folds into one line, and pressing
-that line opens every question again with its answer until it is pressed once
+Below 640 px the card asks one question at a time: "Did you finish?", then "Stayed
+on task?". "Next up" shows throughout, answered or not. What is answered folds into one line, and pressing
+that line opens both questions again with its answer until it is pressed once
 more. Which question shows comes from the answers themselves: only whether the
 line is open is the card's own state, and a new pomo starts it closed.
 

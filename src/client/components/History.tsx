@@ -567,7 +567,7 @@ function DayChart({
 							<span className="text-[15px] font-medium max-sm:text-xs max-sm:tracking-tight max-sm:whitespace-nowrap">
 								{name}
 							</span>
-							<span className="text-side-text text-[13px] tabular-nums max-sm:text-xs max-sm:tracking-tight max-sm:whitespace-nowrap">
+							<span className="text-side-text text-[13px] tabular-nums max-sm:text-[11.5px] max-sm:tracking-tight max-sm:[word-spacing:-0.15em] max-sm:whitespace-nowrap">
 								{about && <span className="max-sm:hidden">about </span>}
 								{time}
 							</span>

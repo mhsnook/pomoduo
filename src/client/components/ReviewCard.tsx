@@ -26,7 +26,7 @@ function Question<Answer extends string | boolean>({
 	choices: [label: string, answer: Answer][]
 	chosen: Answer | undefined
 	colourOf: (answer: Answer) => string
-	/** Out of sight on a small screen, where the card asks one thing at a time. */
+	/** Out of sight on a small screen, where the card asks one question at a time. */
 	folded: boolean
 	onPress: (answer: Answer) => void
 }) {
@@ -64,7 +64,7 @@ function Question<Answer extends string | boolean>({
 
 /**
  * "How'd it go?": asks about the pomo that just ended, for the whole break. On a
- * small screen it asks one thing at a time, and what is answered folds into a line.
+ * small screen it asks one question at a time, and what is answered folds into a line.
  * Ignoring it is fine. See docs/state-machines.md, "The card and the next
  * intention".
  */
@@ -85,13 +85,8 @@ export function ReviewCard({
 }) {
 	const [redoing, setRedoing] = useState(false)
 	const answers = answerWords(pomo)
-	const step =
-		pomo.finished === undefined
-			? 'finish'
-			: pomo.onTask === undefined
-				? 'on-task'
-				: 'next'
-	const foldedUnless = (shown: typeof step) => !redoing && step !== shown
+	const finishAnswered = pomo.finished !== undefined
+	const onTaskAnswered = pomo.onTask !== undefined
 
 	const answersLine = useRef<HTMLButtonElement>(null)
 	/** Saves an answer. When that folds the pressed button away, the focus goes to the line. */
@@ -149,7 +144,7 @@ export function ReviewCard({
 			<div
 				className={cn(
 					'flex flex-wrap gap-x-5 gap-y-2.5',
-					step === 'next' && !redoing && 'max-sm:hidden',
+					finishAnswered && onTaskAnswered && !redoing && 'max-sm:hidden',
 				)}
 			>
 				<Question
@@ -157,7 +152,7 @@ export function ReviewCard({
 					choices={FINISHED_CHOICES}
 					chosen={pomo.finished}
 					colourOf={() => 'bg-[var(--pomo-accent)]'}
-					folded={foldedUnless('finish')}
+					folded={finishAnswered && !redoing}
 					onPress={(finished) => answer(() => onFinished(finished))}
 				/>
 				<Question
@@ -165,13 +160,11 @@ export function ReviewCard({
 					choices={ON_TASK_CHOICES}
 					chosen={pomo.onTask}
 					colourOf={(onTask) => ON_TASK_COLOUR[onTask]}
-					folded={foldedUnless('on-task')}
+					folded={(onTaskAnswered || !finishAnswered) && !redoing}
 					onPress={(onTask) => answer(() => onOnTask(onTask))}
 				/>
 			</div>
-			<label
-				className={cn('flex items-center gap-3', foldedUnless('next') && 'max-sm:hidden')}
-			>
+			<label className="flex items-center gap-3">
 				<span className="text-side-muted shrink-0 text-[15px]">Next up</span>
 				<input
 					id="next-intention-input"

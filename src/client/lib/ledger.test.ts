@@ -30,6 +30,7 @@ import {
 	saveDay,
 	saveEdit,
 	saveIntention,
+	saveLastAskedId,
 	saveNextIntention,
 	savePomos,
 	straddlesRollover,
@@ -962,17 +963,17 @@ describe('afterJoin', () => {
 		expect(ledger.pomos[1]).toMatchObject({ id: 'opened on joining', end: null })
 	})
 
-	it('decided: a reload in work forgets the pomo before, so jumping back past it opens a second', () => {
-		const second = play(inFirstBreak, [5, rollover])
-		const forgot = doing(second, (l) => ({ ...l, lastAskedId: null }))
-		const { ledger } = play(joining(forgot, 0.2), [0.2, jump(-1)], [0, jump(-5)])
-		expect(ledger.pomos).toHaveLength(2)
-		expect(ledger.pomos[0]).toEqual(firstPomo)
+	it('reopens the same pomo when a jump goes back past work that started while away', () => {
+		const joined = joining(away(typedAndFinished, [5, rollover]), 0.2)
+		const { ledger } = play(joined, [0.2, jump(-1)], [0, jump(-5)])
+		expect(ledger.pomos.map((p) => p.id)).toEqual([firstPomo.id])
+		expect(ledger.pomos[0].end).toBeNull()
 	})
 
-	it('remembers no pomo when work started while the device was away', () => {
-		const { ledger } = joining(away(typedAndFinished, [5, rollover]), 0.2)
-		expect(ledger.lastAskedId).toBeNull()
+	it('forgets the pomo asked about before one it closes on joining', () => {
+		const second = play(inFirstBreak, [5, rollover], [2, pause])
+		const { ledger } = joining({ ...second, clock: freshClock() }, 60)
+		expect(ledger).toMatchObject({ askingId: null, lastAskedId: null })
 	})
 
 	it('known limit: rejoining in a later work phase carries on with the old pomo', () => {
@@ -1097,6 +1098,7 @@ describe('the ledger on the device', () => {
 		saveDay(ledger.day)
 		saveIntention(ledger.intention)
 		saveAskingId(ledger.askingId)
+		saveLastAskedId(ledger.lastAskedId)
 		saveNextIntention(ledger.nextIntention)
 	}
 	const midBreak = doing(
@@ -1108,6 +1110,30 @@ describe('the ledger on the device', () => {
 	it('keeps the card and the next intention through a reload', () => {
 		save(midBreak.ledger)
 		expect(loadLedger(midBreak.now + MIN)).toEqual(midBreak.ledger)
+	})
+
+	const inSecondWork = play(midBreak, [5, rollover])
+
+	it('reopens the same pomo when a jump goes back past a reload in work', () => {
+		save(inSecondWork.ledger)
+		const now = inSecondWork.now + 0.2 * MIN
+		const reloaded = afterJoin(
+			loadLedger(now),
+			{ clock: inSecondWork.clock, changedAt: inSecondWork.now },
+			{ now, id: 'unused' },
+		)
+		const inBreak = play({ ...inSecondWork, ledger: reloaded, now }, [0.2, jump(-1)])
+		expect(inBreak.ledger.askingId).toBe(firstPomo.id)
+		const { ledger } = play(inBreak, [0, jump(-5)])
+		expect(ledger.pomos.map((p) => p.id)).toEqual([firstPomo.id])
+		expect(ledger.pomos[0].end).toBeNull()
+	})
+
+	it('forgets the last pomo asked about for a front page line and for a new day', () => {
+		save(inSecondWork.ledger)
+		expect(loadLedger(inSecondWork.now).lastAskedId).toBe(firstPomo.id)
+		expect(loadLedger(inSecondWork.now, 'call Em').lastAskedId).toBeNull()
+		expect(loadLedger(T + 24 * 60 * MIN).lastAskedId).toBeNull()
 	})
 
 	it('drops a taken-back answer from what is saved', () => {

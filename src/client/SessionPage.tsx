@@ -51,6 +51,7 @@ import {
 	saveDay,
 	saveEdit,
 	saveIntention,
+	saveLastAskedId,
 	saveNextIntention,
 	savePomos,
 	switchDay,
@@ -233,7 +234,7 @@ function Session({
 	})
 
 	const [ledger, setLedger] = useState(() => loadLedger(Date.now(), startWith))
-	const { pomos, day, intention, askingId, nextIntention, askDay } = ledger
+	const { pomos, day, intention, askingId, lastAskedId, nextIntention, askDay } = ledger
 	const current = openPomo(pomos)
 	const [dismissedReviewId, setDismissedReviewId] = useState<string | null>(null)
 	const asked = askedPomo(ledger)
@@ -299,6 +300,7 @@ function Session({
 	useEffect(() => saveDay(day), [day])
 	useEffect(() => saveIntention(intention), [intention])
 	useEffect(() => saveAskingId(askingId), [askingId])
+	useEffect(() => saveLastAskedId(lastAskedId), [lastAskedId])
 	useEffect(() => saveNextIntention(nextIntention), [nextIntention])
 
 	// Arriving from the front page starts the pomo, once the ledger has caught up

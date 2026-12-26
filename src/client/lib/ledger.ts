@@ -56,6 +56,7 @@ const POMOS_KEY = 'pomos'
 const INTENTION_KEY = 'intention'
 const DAY_KEY = 'day'
 const ASKING_ID_KEY = 'askingId'
+const LAST_ASKED_ID_KEY = 'lastAskedId'
 const NEXT_INTENTION_KEY = 'nextIntention'
 
 /** Pomos shorter than this are discarded rather than filed. */
@@ -179,6 +180,7 @@ export const isThrowaway = (pomo: Pomo, now: number) =>
 export const saveIntention = (intention: string) => write(INTENTION_KEY, intention)
 export const saveDay = (day: string) => write(DAY_KEY, day)
 export const saveAskingId = (id: string | null) => write(ASKING_ID_KEY, id)
+export const saveLastAskedId = (id: string | null) => write(LAST_ASKED_ID_KEY, id)
 export const saveNextIntention = (intention: string) =>
 	write(NEXT_INTENTION_KEY, intention)
 
@@ -290,7 +292,7 @@ export type LedgerState = {
 	intention: string
 	/** The pomo being asked about. */
 	askingId: string | null
-	/** The last pomo a break asked about on this visit. Not saved to the device. */
+	/** The last pomo a break asked about, for a jump back out of the work after it. */
 	lastAskedId: string | null
 	/** The line drafted under "Next up". It stays on the device until work starts. */
 	nextIntention: string
@@ -299,10 +301,9 @@ export type LedgerState = {
 }
 
 /**
- * The ledger as this device saved it. The intention, the pomo being asked about
- * and the next intention belong to the saved day, so a new day starts without
- * them. A line typed on the front page is a fresh start too, and wins over all
- * three.
+ * The ledger as this device saved it. The intention, the pomos asked about and
+ * the next intention belong to the saved day, so a new day starts without them.
+ * A line typed on the front page is a fresh start too, and wins over them all.
  */
 export function loadLedger(now: number, frontPageLine = ''): LedgerState {
 	const pomos = readPomos()
@@ -314,7 +315,7 @@ export function loadLedger(now: number, frontPageLine = ''): LedgerState {
 		day,
 		intention: carriesOn ? read(INTENTION_KEY, '') : frontPageLine,
 		askingId: carriesOn ? read<string | null>(ASKING_ID_KEY, null) : null,
-		lastAskedId: null,
+		lastAskedId: carriesOn ? read<string | null>(LAST_ASKED_ID_KEY, null) : null,
 		nextIntention: carriesOn ? read(NEXT_INTENTION_KEY, '') : '',
 		askDay: false,
 	}
@@ -503,11 +504,10 @@ export function afterJoin(
 	const inWork = clock.phase === 'work' && !isFresh(clock)
 	const pomos = closeAbandoned(ledger.pomos, clock.durations.work, inWork, now)
 	const closedOne = pomos.some((p, i) => p !== ledger.pomos[i])
-	let next = { ...ledger, pomos, askingId: closedOne ? null : ledger.askingId }
+	let next: LedgerState = { ...ledger, pomos }
+	if (closedOne) next = { ...next, askingId: null, lastAskedId: null }
 
-	// the device did not see which break this work came from, so it remembers none
-	if (clock.phase === 'work' && next.askingId !== null)
-		next = { ...startNextWork(next), lastAskedId: null }
+	if (clock.phase === 'work' && next.askingId !== null) next = startNextWork(next)
 
 	const open = openPomo(next.pomos)
 	if (open) {

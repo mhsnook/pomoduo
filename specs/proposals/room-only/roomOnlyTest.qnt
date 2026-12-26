@@ -67,11 +67,13 @@ module roomOnlyTest {
 
   run typingItSendsNothingTest = nextIntentionSent
 
-  // The connection goes while work runs. Nothing is lost for good, and the pomo
-  // goes on counting until the rows arrive.
+  // The connection goes while work runs. The pomo goes on counting until the rows
+  // arrive.
 
-  run aLostConnectionStillMakesASecondPomoTest = connectionGoneTwoPhases.expect(and {
-    aPomoIsThereTwice, ledgerOf("you").get(1).banked == 4,
+  /// The first pomo runs through the break and into the next work phase.
+  run aLostConnectionRunsOnePomoIntoTheNextTest = connectionGoneTwoPhases.expect(and {
+    aPomoIsThereTwice, twoWorkPhasesAreOnePomo,
+    ledgerOf("you").keys() == Set(1, 2), ledgerOf("you").get(1).banked == 4,
   })
   run aPomoRunsOnPastItsEndTest = connectionBackAfterTheEnd.expect(and {
     not(aPomoIsLost), ledgerOf("you").keys() == Set(1), ledgerOf("you").get(1).banked == 3,
@@ -95,7 +97,7 @@ module roomOnlyTest {
     ledgerOf("you").keys() == Set(1, 2),
   })
   /// The person wanted to work and is in the break, with no card, and a friend sees
-  /// the line.
+  /// the line. It ends the same as built.
   run aSecondBackToWorkTakesTheCardTest = backToWorkPressedTwice.expect(and {
     promise3Holds, shownBy(deviceOf("you")).phase == Break,
     not(cardShows(deviceOf("you"))), aFriendSeesTheNextIntention,

@@ -26,8 +26,7 @@ module roomOnlyScenarios {
   run does(id: str, command: Command): bool =
     press(id, command).then(roomAnswers(id)).then(bothHear)
   /// The phase runs out. Both pages wait at 0:00 for the room's row.
-  run phaseEnds =
-    roomWakesUp.then(bothHear)
+  run phaseEnds = roomWakesUp.then(bothHear)
 
   /// Work ran a minute and "you" skipped to the break, where the card is up.
   run cardIsUp = init.then(does("you", start)).then(minutePasses).then(does("you", skip))

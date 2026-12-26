@@ -1014,44 +1014,203 @@ long as no press was lost, no two changes crossed, and nobody was away. Otherwis
 promise 3 fails in the ways listed [above](#promises-and-where-they-are-kept), and
 so do promise 1 and the card on a reload with no connection.
 
-The specs model the app as it is. A proposal under
-[Simpler than this](#simpler-than-this) gets its own model when it is taken up.
+The specs model the app as it is. Each proposal under
+[Simpler than this](#simpler-than-this) has its own model in `specs/proposals/`,
+and `pnpm spec` runs each one's named tests.
 
 ## Simpler than this
 
-Places where there is more state than the behaviour needs. These are proposals
-only.
+Seven proposals were modelled against the paths in `specs/scenarios.qnt`. Each is
+a folder under [`specs/proposals/`](../specs/proposals/) with its model, its
+scorecard and what was not checked. These are proposals only: nothing in the app
+does any of this.
 
-- **One way in for the room's clock.** A row from someone else goes through
-  `change` and tells the page; the answer to your own press goes through
-  `settle` and does not. Sending both through `change` when the phase or the
-  running differs would keep `pageHearsEveryChange`. A first model of it closed
-  the skip pressed together, the "Start over" that crosses a "Start", and the
-  failed skip under a minute. It left the rest of promise 3 and all of promise 1
-  open, so it is not enough alone. What is left may share one cause, not yet
-  tested: a device cannot tell which work phase the clock is in.
-- **Say everything again on each new socket.** `member` and `voice` are sent
-  when they change. Sending both whenever the socket opens would keep
-  `connectedMeansListed` and `halvesAgree`, with no new state.
-- **The call as one value.** `answered`, `hungUp`, `asking`, `live`,
-  `listening`, `slow`, `notice` and `wasOpen` are eight flags for the one
-  diagram under [The call](#the-call). It could be one state and a step
-  function in a pure module, tested as the ledger is.
+The machines above are complex for two reasons, and most broken promises sit
+where the two meet:
+
+- A device writes down what it works out from the clock it is showing at that
+  moment: the ledger, the card, both intentions. A change it misses, sees twice,
+  or predicted and the room never made is then on record, and some of it is sent
+  to a friend.
+- The clock says which phase it is in and not which work phase, so a device
+  cannot tell the work it left from the work it came back to.
+
+Predicting a press is one source of a wrong picture, and not the only one. With no
+prediction at all (`room-only`), eight of the failing paths close and seven
+still fail. With prediction kept and work phases numbered (`numbered-work`), every lost,
+doubled or merged pomo closes.
+
+### Recommended: one record
+
+[`specs/proposals/one-record/`](../specs/proposals/one-record/). Written from
+scratch, with three kinds of state:
+
+| Kind           | What is in it                                                                                                          | Who writes it                         |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| The room's     | The clock and its work number. A work row per number: when it began, how long it ran, when each member was first here. | The room only                         |
+| A person's own | By work number: the intention, the note and the two answers.                                                           | That person's typing and presses only |
+| The picture    | The last rows from the room, read at the time it is, with the person's own notes.                                      | Nobody. It is not state.              |
+
+- The work number goes up when the clock enters work going forward. A jump back
+  into work keeps the number, so the work phase you jump out of and return to is
+  one pomo.
+- The room writes the work row in the same commit as the clock row, from one
+  function, on every press and every alarm.
+- A pomo in the ledger is a work row the person was here for, with their notes
+  for that number. The card is up in the break after one.
+- "Next up" is the intention for the next number. It is one field, so nothing
+  moves when work starts.
+- What is sent as a member's intention is the line for the work the room's own
+  row shows running.
+- A device saves the last rows it was sent, so a reload with no connection shows
+  what it showed.
+
+A press the room has not answered may be drawn on top of the picture, and is
+dropped when it is answered or fails. Nothing stored or sent is worked out from
+it. The model has this as a switch and walks both settings side by side: the
+room's rows, the notes and every message stay equal. So whether a press shows at
+once or after a round trip is a choice for the page, and can change later.
+
+Three properties, each shown on every run of small models (two devices, two
+presses, one trouble) and on random runs of larger ones, not for any length:
+
+- `quietMeansSame`: a connected device with nothing on its way shows the room's
+  clock, and a ledger of the room's rows and its own notes. Any two such devices
+  show the same.
+- `picturesDoNotRipple`: what is stored and sent is the same with unanswered
+  presses drawn or not.
+- `quietComes`: once presses and troubles stop, one alarm and two rounds of
+  deliveries leave every device quiet. Shown for one order of delivery; for any
+  order, only that quiet comes in the end.
+
+**What it keeps.** Promises 1, 4, 5 and 6 on every named path. Promise 3 for
+every path that breaks it as built: there is one row per work number and one
+writer, so a pomo has nowhere to be lost, doubled or merged.
+
+**What it costs.**
+
+- A whole work phase with no connection is in the ledger only if its card is
+  answered. The room cannot tell a lost connection from a closed page. As built,
+  that pomo is filed. A page that says when it closes would let the room go on
+  counting a member who only lost the connection; that is not modelled.
+- Alone with no connection, the room sees an empty session, runs on for one work
+  phase and one break, and ends it. The ledger then has only what the room ran.
+  This weakens promise 10 for a person who is offline for longer than that.
+- With no connection the clock cannot be pressed. It goes on counting, the card
+  comes up, and lines and answers can be typed.
+- A pomo's times are the room's, so the edit dialog loses its day and times.
+- A friend sees a line only while work runs: not before the first start, while
+  paused, or in a break.
+- A pomo under a minute does not show unless it was answered.
+- A pomo with no line of its own shows the line of the one before, so changing
+  the earlier line changes both.
+- The room keeps a session's work rows after it ends, until there is a general
+  room to take them. Anyone who opens the session can read when it ran and who
+  was there.
+
+**What it would change in the app.**
+
+- `afterClockChange`, `afterJoin`, the device's own rollover, the open pomo, the
+  pomo being asked about, the last pomo asked about and the next intention as a
+  thing apart all go. Device fields go from 12 to 7, and the fields a clock
+  change can move on the device go from the pomos and five more to none.
+- `pending`, `own`, `settle` and the revision check in `connection.ts` can be a
+  TanStack DB transaction whose `mutationFn` posts the command and waits for the
+  room's `seq`, which party-db already supports.
+- The clock row gains the work number, and the room gains a work-row table.
+- Answers survive a jump back. As built it clears them.
+- Pomos saved before this have no work number and keep times of their own.
+
+Not checked: the break vote with picks, the call, the roster, sounds and players,
+the work day, the note, "Stayed on task?", two tabs, two devices of one person,
+anything under a minute, and any model larger than the sizes above in full.
+
+### Recommended beside it: one call
+
+[`specs/proposals/one-call/`](../specs/proposals/one-call/). A member's place in
+the session and on the call, which `one-record` leaves out.
+
+- **The call as one value.** The eight flags reach 49 of their 256 settings. One
+  value has ten states and a step function, in a pure module tested as the clock
+  is. This closes none of the four failures by itself; it removes the settings
+  that four faults in the page come from.
+- **Say everything again on each new socket.** The device sends its name,
+  intention, pick and place on the call whenever its socket opens. This keeps
+  `connectedMeansListed` and `halvesAgree`. party-db has had `transport.onOpen`
+  since 0.1.0; the app is on 0.0.4.
+- **The room refuses a place that cannot be.** A `voice` request while the call
+  is closed, or from a member who is away, is not written. This keeps
+  `closedMeansNobodyOn` and `awayMeansOffCall`. The room clears `muted` when a
+  member comes off the call.
+
+As first put, the second and third ideas each added a failure, and four more
+rules close them; they are in the proposal's README. Saying the intention again
+on each socket breaks promise 1 unless the intention is sent only while work
+runs, which `one-record` already does.
+
+Still open: a word sent just before a reload that arrives after it, and two tabs
+of one browser, which are one member with one place. Not checked in full: the
+whole proposal did not finish in five minutes.
+
+### If the ledger stays on the device: combined
+
+[`specs/proposals/combined/`](../specs/proposals/combined/). The smallest change
+to the machines as built that keeps the promises:
+
+1. The room numbers each work phase, and the ledger is keyed by the number.
+2. No clock change clears an answer or a note.
+3. The last room row is saved with the ledger.
+4. The intention is sent only while the room's own row shows that work running.
+5. The clock row carries a list of how long each recent work phase ran.
+
+It closes every as-built failure of promise 3, restores promise 4, closes the
+card on a reload with no connection, and closes all three ways a next intention
+reaches a friend. It is not smaller: the ledger goes from 6 fields to 4 and from
+25 cases to 16, and the device goes from 12 fields to 15 with two more on the
+clock row. Rule 5 is `one-record`'s work rows in a tighter space. An unanswered
+press still leaves a page on its own clock until a reload (`answersOutOfOrder`).
+
+### Modelled and not recommended
+
+| Proposal                                                       | What it showed                                                                                    | Why not                                                                                                  |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| [`numbered-work`](../specs/proposals/numbered-work/)           | One number on the clock row closes every lost, doubled or merged pomo, with no press waiting.     | A late row reopens a pomo and clears its answer, which weakens promise 4. `combined` carries it forward. |
+| [`room-boundaries`](../specs/proposals/room-boundaries/)       | With the room recording when work ran, joining needs no table of cases. Promises 1, 3 and 6 hold. | Kept prediction and the device's ledger steps beside it, so it is no smaller. `one-record` is its end.   |
+| [`picture-not-record`](../specs/proposals/picture-not-record/) | A record that moves only on the room's rows closes every failure a prediction causes.             | With no connection the record waits: no card when work ends. Promises 6 and 10 are weaker.               |
+| [`room-only`](../specs/proposals/room-only/)                   | No prediction closes eight paths and leaves seven.                                                | The same cost, and a press that shows nothing is pressed twice.                                          |
+
+A CRDT such as Yjs was considered and not modelled. It merges concurrent edits
+with nobody in charge. The clock has someone in charge, the room, which orders
+every command and keeps time when nobody is connected, and its shared rows
+already converge. What breaks today is a private record made from a passing
+view, which a CRDT would leave as it is. It may fit a person's own notes across
+their devices, once there is a general room.
+
+### What this asks of party-db
+
+- Rows kept on the device across reloads, with their cursor:
+  [party-db#107](https://github.com/mhsnook/party-db/issues/107). Until then the
+  app saves the last rows itself.
+- A signal that a device has caught up after a reconnect, which is part of
+  [party-db#89](https://github.com/mhsnook/party-db/issues/89).
+- A command run on the device and in the room,
+  [party-db#80](https://github.com/mhsnook/party-db/issues/80), would replace the
+  app's own way of sending a press.
+- Writing the clock row and a work row in one commit, and writing from an alarm,
+  work in the version the app has.
+
+### Smaller ones
+
+These stand whichever of the above is taken up.
+
 - **Whether a phase's music plays.** `musicPlays` leaves a yap break out, and
   `PhaseVideo` is given `phase === p && running`, which does not. One of them
   would do.
-- **The intention, twice.** The ledger has an intention and so does the open
-  pomo. Typing keeps them the same and the edit dialog does not. While a pomo is
-  open, its own could be the only one.
 - **`confirmed`.** It is worked out from the two answers and read in one place,
   when a pomo ends. Reading the answers there would do.
 - **`endsAt` and `remainingMs`.** One of the two always means nothing. A clock
   that is either running until a time or stopped with so much left could not
   hold both.
-- **The last pomo asked about.** It is nearly always the latest closed pomo of
-  the work day. If the exceptions do not matter, it need not be kept.
-- **Muted, on the row.** The room keeps it when a member goes off the call and
-  the device then sends false. Only one of those can be the rule.
 - **What is being edited.** `editing` is a copy of the pomo. An id and a draft
   would let the dialog see the pomo as it is, open or closed.
 

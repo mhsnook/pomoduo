@@ -297,6 +297,8 @@ function Session({
 	const clockRef = useRef<HTMLDivElement>(null)
 	const clockInView = useInView(clockRef)
 	const columnRef = useRef<HTMLDivElement>(null)
+	// on a small screen the column scrolls, not the page, so the scroll keys need it focused
+	useEffect(() => columnRef.current?.focus({ preventScroll: true }), [])
 	const [playersReady, setPlayersReady] = useState(0)
 	const [musicBlocked, setMusicBlocked] = useState(false)
 
@@ -534,7 +536,8 @@ function Session({
 	const today = workDayOf(new Date())
 	const company = members.filter((m) => m.here).length > 1
 	// on a small screen the players wait below the people, unless it is a dance
-	const playersLast = isYap || (!isBreak && company)
+	const playersOrder =
+		isYap || (!isBreak && company) ? 'max-lg:order-9' : 'max-lg:order-7'
 	// enter puts you back to work, but will not start a break you stopped on purpose
 	const enterStarts = !running && (idle || phase === 'work')
 
@@ -608,7 +611,8 @@ function Session({
 
 				<div
 					ref={columnRef}
-					className="relative flex min-h-0 flex-1 flex-col gap-5 px-4 pt-1 pb-4 max-lg:overflow-y-auto lg:contents"
+					tabIndex={-1}
+					className="relative flex min-h-0 flex-1 flex-col gap-5 px-4 outline-none pt-1 pb-4 max-lg:overflow-y-auto lg:contents"
 				>
 					<div className="contents lg:mx-auto lg:col-start-1 lg:row-start-2 lg:flex lg:w-full lg:max-w-4xl lg:min-w-0 lg:flex-col lg:items-center lg:gap-5">
 						{showHistory && (
@@ -748,10 +752,7 @@ function Session({
 						{isYap && (
 							<p
 								data-testid="yap-note"
-								className={cn(
-									'text-side-text text-center',
-									playersLast ? 'max-lg:order-9' : 'max-lg:order-7',
-								)}
+								className={cn('text-side-text text-center', playersOrder)}
 							>
 								No music this break. Talk it through.
 							</p>
@@ -780,7 +781,7 @@ function Session({
 						<section
 							className={cn(
 								'mx-auto flex w-full max-w-[760px] flex-col gap-4 md:flex-row md:items-start',
-								playersLast ? 'max-lg:order-9' : 'max-lg:order-7',
+								playersOrder,
 							)}
 						>
 							{PHASES.map((p) => (

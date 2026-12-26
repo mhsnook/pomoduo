@@ -15,7 +15,11 @@ export function App() {
 	const [opened, setOpened] = useState<{ id: string; intention: string } | null>(null)
 
 	useEffect(() => {
-		const onPop = () => setPath(location.pathname)
+		const onPop = () => {
+			setPath(location.pathname)
+			// coming back to a session is not a fresh start with its first line
+			setOpened(null)
+		}
 		window.addEventListener('popstate', onPop)
 		return () => window.removeEventListener('popstate', onPop)
 	}, [])

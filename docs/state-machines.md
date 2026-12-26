@@ -197,8 +197,8 @@ stateDiagram-v2
   pause --> run : the clock starts in work
   run --> closed : work ends
   pause --> closed : work ends
-  run --> dropped : work ends under a minute, not answered
-  pause --> dropped : work ends under a minute, not answered
+  run --> dropped : work ends under a minute, no answer or note
+  pause --> dropped : work ends under a minute, no answer or note
   closed --> answered : either question is answered
   answered --> answered : an answer changes
   answered --> closed : both answers are taken back
@@ -215,39 +215,61 @@ stateDiagram-v2
   not touched otherwise.
 - A jump back is a `nudge` back past the start of a break. It reopens the
   pomo the card is asking about, with `finished`, `onTask` and `confirmed`
-  cleared and its note kept. With no such pomo, work running opens a new one.
-- A pomo under a minute is dropped when work ends, unless it was answered
-  from the edit dialog while it ran.
+  cleared and its note and worked time kept. With no such pomo, work running
+  opens a new one.
+- A pomo under a minute is dropped when work ends, unless it has an answer or
+  a note. A pomo with a note is never dropped.
 - The edit dialog can put a pomo in any state by hand, both answers included.
-  An empty end reopens it, and only one pomo can be open at a time.
+  An empty end reopens it, and only one pomo can be open at a time. Saving it
+  changes only the fields the person changed, on the pomo as it is by then,
+  because the clock can close or reopen the pomo while the dialog is open.
+  Reopening a pomo, or renaming the open one, moves the intention with it.
+  Closing one leaves the intention as it was.
 - `reset` and `end` during work pause the open pomo rather than close it.
 - A note holds only what the person wrote. It starts empty.
 
 ### The card and the next intention
 
-Beside the pomos, the ledger holds two things for the card, both saved on the
-device so a reload in a break keeps them:
+Beside the pomos, the ledger holds three things for the card, all saved on the
+device so a reload keeps them:
 
 - **the pomo being asked about**: one pomo's id, or none.
 - **the next intention**: the line drafted under "Next up". It is never sent
   to the room.
+- **the last pomo asked about**: the id of the last pomo a break asked about, for
+  a jump back out of the work that follows.
+
+All three belong to the saved work day, as the intention does: a visit that
+starts a new day starts without any of them. A line typed on the front page
+starts fresh too. It becomes the intention, and nothing is being asked about.
+With that line left blank the visit joins as any other does.
 
 The card shows while the clock is in a break and the pomo being asked about is
 in the ledger and closed. It is not a dialog and waits behind nothing.
 
-| When                                               | The pomo being asked about                   | The next intention                     | The intention |
-| -------------------------------------------------- | -------------------------------------------- | -------------------------------------- | ------------- |
-| Work ends and the open pomo is filed               | that pomo                                    | as it was                              | as it was     |
-| Work ends going forward, pomo dropped or none open | none                                         | as it was                              | as it was     |
-| A jump back out of work, and the pomo is dropped   | the last pomo in the ledger, if it is closed | the intention                          | as it was     |
-| "Still going" is pressed                           | same                                         | the pomo's intention, if empty         | as it was     |
-| "Finished" is pressed                              | same                                         | emptied, if it is the pomo's intention | as it was     |
-| "Next up" is typed in                              | same                                         | what was typed                         | as it was     |
-| A break turns to work, other than by a jump back   | none                                         | emptied                                | see below     |
-| A jump back into work                              | none, and that pomo reopens                  | as it was                              | as it was     |
+| When                                               | The pomo being asked about                                                                         | The next intention                                           | The intention       |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ------------------- |
+| Work ends and the open pomo is filed               | that pomo                                                                                          | as it was                                                    | as it was           |
+| Work ends going forward, pomo dropped or none open | none                                                                                               | as it was                                                    | as it was           |
+| A jump back out of work, and no pomo is filed      | the last pomo a break asked about, if it is closed and filed under the current work day; else none | the intention                                                | as it was           |
+| "Still going" is pressed                           | same                                                                                               | the pomo's intention, if empty                               | as it was           |
+| "Finished" is pressed                              | same                                                                                               | emptied, if it is the pomo's intention                       | as it was           |
+| "Next up" is typed in                              | same                                                                                               | what was typed                                               | as it was           |
+| A break turns to work, other than by a jump back   | none                                                                                               | emptied                                                      | see below           |
+| A jump back into work                              | none, and that pomo reopens                                                                        | as it was, or emptied if it is the reopened pomo's intention | the reopened pomo's |
 
-When a break turns to work with a pomo being asked about, the intention
-becomes:
+- Pressing the chosen answer again takes it back and leaves the next intention
+  alone.
+- Saving the edit dialog with "Did you finish?" changed, for the pomo being
+  asked about, does to the next intention what pressing that answer does.
+- A break that asks about no pomo leaves the last pomo asked about as it was.
+- A jump back into work with no pomo to reopen changes neither intention.
+- A pomo reopened by hand in a break is still open when work starts, and carries
+  on. The intention stays that pomo's. The next intention waits for the break
+  after it, or is emptied if it is that pomo's intention.
+
+When a break turns to work with a pomo being asked about and none open, the
+intention becomes:
 
 ```mermaid
 flowchart TD
@@ -261,13 +283,19 @@ With no pomo being asked about, the intention stays what it was.
 
 Invariants:
 
-- Every pomo that ran a minute or more is in the ledger exactly once. No step
-  opens a pomo while another is open, and a jump back reopens the pomo being
-  asked about rather than opening one. The one exception: a pomo closed on
-  joining is not being asked about, so a jump back into work from that break
-  opens a second pomo for the same work phase.
+- For every clock change the device sees, every pomo that ran a minute or more
+  is in the ledger exactly once. No step opens a pomo while another is open, and
+  a jump back reopens the pomo being asked about rather than opening one. There
+  are two exceptions, and both are the device not being there to see the clock
+  move. A pomo closed on joining is not being asked about, so a jump back into
+  work from that break opens a second pomo for the same work phase. A jump back
+  into work while the device was away looks like work starting, so joining opens
+  a second pomo too.
+- While a pomo is open, the intention is that pomo's intention, however the pomo
+  came to be open.
 - During a break the intention does not change, so the room and every friend
-  keep seeing the intention of the pomo that just ended. The next intention
+  keep seeing the intention of the pomo that just ended. The one exception is a
+  pomo reopened by hand, whose intention they see instead. The next intention
   reaches the room only by becoming the intention when work starts.
 - The answers, the note and the next intention are never in a request to the
   room.
@@ -278,16 +306,22 @@ Invariants:
 
 ### Joining
 
-`afterJoin` runs once, when the connection is first live, on the latest
-ledger:
+`afterJoin` runs once, when the connection is first live and before any change
+from the room arrives, on the latest ledger:
 
-| The clock is                         | The ledger holds                | Then                                                                                                                       |
-| ------------------------------------ | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| in the work phase a pomo is open for | that open pomo                  | It carries on, with its worked time caught up.                                                                             |
-| past that work phase                 | an open pomo a closed tab left  | It closes at the earlier of now and its full length, not answered. No card shows for it, and no pomo is being asked about. |
-| in a break                           | a closed pomo being asked about | The card comes back with its answers and the next intention.                                                               |
-| in work                              | a closed pomo being asked about | Work started while the device was gone: the intention is set as above, once.                                               |
-| running work                         | no open pomo                    | A pomo opens.                                                                                                              |
+| The clock is                         | The ledger holds                | Then                                                                                                                                                               |
+| ------------------------------------ | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| in the work phase a pomo is open for | that open pomo                  | It carries on, with its worked time caught up, and the intention is its own.                                                                                       |
+| past that work phase                 | an open pomo a closed tab left  | It closes at the earlier of now and its full length, not answered. No card shows for it, no pomo is being asked about, and the last pomo asked about is forgotten. |
+| in a break                           | a closed pomo being asked about | The card comes back with its answers and the next intention.                                                                                                       |
+| in work                              | a closed pomo being asked about | Work started while the device was gone: the intention is set as above, once.                                                                                       |
+| running work                         | no open pomo                    | A pomo opens.                                                                                                                                                      |
+
+The device cannot tell which work phase the clock is in, only that it is in
+work and not stopped at the top of it. It takes that as the work phase the open
+pomo is for. So a device that comes back in a later work phase carries on with
+the old pomo, and counts the time it was away as worked. A pomo paused by
+`reset` closes if the page reloads before the clock starts again.
 
 The pomo is filed under a work day. A visit takes today's day unless a
 late-night session on the saved day is still going. A pomo that opens across
@@ -358,4 +392,6 @@ the phase changes is dropped.
 
 The "How'd it go?" card is not a dialog. It sits in the main column where the
 intention box sits in work, and nothing waits for it. Its note button opens
-the editing dialog for the pomo it is asking about.
+the editing dialog for the pomo it is asking about. Until the card is built, a
+review dialog stands in for it, after the switch in the order above. It shows in
+the break for a pomo that is not answered, until it is dismissed.

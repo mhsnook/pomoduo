@@ -3,8 +3,7 @@ import { read, write } from './storage'
 
 /**
  * This device's member id. The socket upgrade carries it as a cookie, so the
- * session can tell who is here. Identity is per device until Cloudflare Access
- * arrives (tree/architecture.md, "Identity").
+ * session can tell who is here. Identity is per device.
  */
 export function memberId(): string {
 	let id = read<string>('member', '')

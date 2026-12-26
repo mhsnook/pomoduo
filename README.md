@@ -5,7 +5,7 @@ ledger, and a dance break. Grown from [pomodance](https://emju.in/pomodance).
 
 - What it does: [`docs/readme.md`](docs/readme.md)
 - How it works: [`docs/architecture.md`](docs/architecture.md)
-- Where it is going: [`tree/readme.md`](tree/readme.md)
+- Every state it moves through: [`docs/state-machines.md`](docs/state-machines.md)
 
 ## Run it
 
@@ -18,10 +18,8 @@ pnpm deploy   # build and deploy the Worker
 
 ## Browsers
 
-Built and tested for desktop Chromium. The layout holds on a phone, but Safari,
-iOS, and calls and background sound on a phone are out of
-scope — see [Browsers](tree/architecture.md#browsers) for why, and for what to
-look at first if that changes.
+Built and tested for desktop Chromium. See
+[Browsers](docs/architecture.md#browsers).
 
 ## The call
 

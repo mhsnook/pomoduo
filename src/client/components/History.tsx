@@ -13,7 +13,9 @@ import {
 	neighbourWeeks,
 	ON_TASK_WORDS,
 	sundayOf,
+	totalMinutes,
 	type WeekDay,
+	weekdayOf,
 	weekDays,
 	WEEKDAYS,
 	weeksBetween,
@@ -49,8 +51,9 @@ const FILLS: Record<OnTask, string> = {
 	barely: '#c9507e',
 }
 
-/** The colour of an average answer, between the two nearest it. */
-function blendOf(score: number) {
+/** The colour of an average answer, between the two nearest it. No answer has none. */
+function blendOf(score: number | null) {
+	if (score === null) return undefined
 	const [upper, lower, share] =
 		score >= 2
 			? [FILLS.fully, FILLS.mostly, score - 2]
@@ -108,9 +111,7 @@ export function History({
 	const day = resolveDay(ledgerDay, pomos, now)
 	const [mode, setMode] = useState<Mode>('week')
 	const [monday, setMonday] = useState(() => mondayOf(day))
-	const [weekday, setWeekday] = useState(() =>
-		weekDays([], mondayOf(day)).findIndex((d) => d.day === day),
-	)
+	const [weekday, setWeekday] = useState(() => weekdayOf(day))
 
 	const modeSwitch = (
 		<div
@@ -235,7 +236,7 @@ function WeekView({
 						filedDay === today
 							? 'Today'
 							: `${WEEKDAYS[d].slice(0, 3)} ${Number(filedDay.slice(8))}`,
-					time: filed.length ? formatDuration(dayMinutes(filed, now)) : '',
+					time: filed.length ? formatDuration(totalMinutes(filed, now)) : '',
 					blocks: filed.map((pomo) => ({
 						id: pomo.id,
 						minutes: minutesWorked(pomo, now),
@@ -333,7 +334,7 @@ function AverageView({
 					blocks: day.places.map((place, i) => ({
 						id: keyOf(d, i),
 						minutes: place.minutes,
-						fill: place.onTask === null ? undefined : blendOf(place.onTask),
+						fill: blendOf(place.onTask),
 						fade: place.weeks / averaged.length,
 						label: `${ordinal(i + 1)} pomo of a ${WEEKDAYS[d]}, ${usuallyOf(place)}`,
 						onPress: () => {
@@ -364,10 +365,7 @@ function AverageView({
 							pressed === keyOf(weekday, i) && 'bg-side-link/25',
 						)}
 					>
-						<Swatch
-							fill={place.onTask === null ? undefined : blendOf(place.onTask)}
-							fade={place.weeks / averaged.length}
-						/>
+						<Swatch fill={blendOf(place.onTask)} fade={place.weeks / averaged.length} />
 						<span className="min-w-32 flex-1">
 							{ordinal(i + 1)}, {usuallyOf(place)}
 						</span>
@@ -383,9 +381,6 @@ function AverageView({
 		</>
 	)
 }
-
-const dayMinutes = (pomos: Pomo[], now: number) =>
-	pomos.reduce((total, p) => total + minutesWorked(p, now), 0)
 
 const aboutDuration = (minutes: number) => `about ${formatDuration(Math.round(minutes))}`
 

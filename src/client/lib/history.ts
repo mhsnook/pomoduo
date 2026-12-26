@@ -27,8 +27,10 @@ const utcOf = (day: string) => Date.parse(`${day}T00:00:00Z`)
 const addDays = (day: string, days: number) =>
 	new Date(utcOf(day) + days * DAY_MS).toISOString().slice(0, 10)
 
-export const mondayOf = (day: string) =>
-	addDays(day, -((new Date(utcOf(day)).getUTCDay() + 6) % 7))
+/** Where a day falls in its week, Monday first, from 0. */
+export const weekdayOf = (day: string) => (new Date(utcOf(day)).getUTCDay() + 6) % 7
+
+export const mondayOf = (day: string) => addDays(day, -weekdayOf(day))
 
 export const sundayOf = (monday: string) => addDays(monday, 6)
 
@@ -38,6 +40,9 @@ export const weeksBetween = (from: string, to: string) =>
 
 export const minutesWorked = (pomo: Pomo, now: number) =>
 	Math.max(0, Math.round(workedOf(pomo, now) / 60_000))
+
+export const totalMinutes = (pomos: Pomo[], now: number) =>
+	pomos.reduce((total, p) => total + minutesWorked(p, now), 0)
 
 export type WeekDay = { day: string; pomos: Pomo[] }
 
@@ -69,7 +74,7 @@ export function weekTotals(week: WeekDay[], now: number) {
 	const pomos = week.flatMap((d) => d.pomos)
 	return {
 		pomos: pomos.length,
-		minutes: pomos.reduce((total, p) => total + minutesWorked(p, now), 0),
+		minutes: totalMinutes(pomos, now),
 		finishAnswers: pomos.filter((p) => p.finished !== undefined).length,
 		finished: pomos.filter((p) => p.finished).length,
 		onTaskAnswers: pomos.filter((p) => p.onTask).length,

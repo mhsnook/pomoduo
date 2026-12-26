@@ -170,11 +170,11 @@ export const byStart = (a: Pomo, b: Pomo) => Date.parse(a.start) - Date.parse(b.
 
 /**
  * Whether a pomo is dropped rather than filed when it ends. Too short to be
- * worth a ledger entry — unless it has been answered, which is someone saying
- * this one counts however long it ran.
+ * worth a ledger entry — unless it has an answer or a note, which is someone
+ * saying this one counts however long it ran.
  */
 export const isThrowaway = (pomo: Pomo, now: number) =>
-	!pomo.confirmed && workedOf(pomo, now) < MIN_POMO_MS
+	!pomo.confirmed && !pomo.note.trim() && workedOf(pomo, now) < MIN_POMO_MS
 
 export const saveIntention = (intention: string) => write(INTENTION_KEY, intention)
 export const saveDay = (day: string) => write(DAY_KEY, day)
@@ -290,6 +290,8 @@ export type LedgerState = {
 	intention: string
 	/** The pomo being asked about. */
 	askingId: string | null
+	/** The last pomo a break asked about on this visit. Not saved to the device. */
+	lastAskedId: string | null
 	/** The line drafted under "Next up". It stays on the device until work starts. */
 	nextIntention: string
 	/** Whether to ask if a pomo that opened past 4am belongs to the new day. */
@@ -312,6 +314,7 @@ export function loadLedger(now: number, frontPageLine = ''): LedgerState {
 		day,
 		intention: carriesOn ? read(INTENTION_KEY, '') : frontPageLine,
 		askingId: carriesOn ? read<string | null>(ASKING_ID_KEY, null) : null,
+		lastAskedId: null,
 		nextIntention: carriesOn ? read(NEXT_INTENTION_KEY, '') : '',
 		askDay: false,
 	}
@@ -320,7 +323,10 @@ export function loadLedger(now: number, frontPageLine = ''): LedgerState {
 export const openPomo = (pomos: Pomo[]) => pomos.find((p) => p.end === null) ?? null
 
 /** The pomo the card asks about, or null when it has none to show. */
-export function askedPomo({ pomos, askingId }: LedgerState): Pomo | null {
+export function askedPomo({
+	pomos,
+	askingId,
+}: Pick<LedgerState, 'pomos' | 'askingId'>): Pomo | null {
 	const asked = pomos.find((p) => p.id === askingId)
 	return asked?.end ? asked : null
 }
@@ -412,11 +418,11 @@ function leaveWork(ledger: LedgerState, jumpedBack: boolean, now: number): Ledge
 	}
 	const pomos = open ? ledger.pomos.filter((p) => p !== open) : ledger.pomos
 	if (!jumpedBack) return { ...ledger, pomos, askingId: null }
-	const last = pomos.at(-1)
+	const asked = askedPomo({ pomos, askingId: ledger.lastAskedId })
 	return {
 		...ledger,
 		pomos,
-		askingId: last?.end && last.day === ledger.day ? last.id : null,
+		askingId: asked?.day === ledger.day ? asked.id : null,
 		nextIntention: ledger.intention,
 	}
 }
@@ -424,7 +430,8 @@ function leaveWork(ledger: LedgerState, jumpedBack: boolean, now: number): Ledge
 /** Work starts after a break: the next intention becomes the intention. */
 function startNextWork(ledger: LedgerState): LedgerState {
 	const { askingId, nextIntention } = ledger
-	const next = { ...ledger, askingId: null, nextIntention: '' }
+	const lastAskedId = askingId ?? ledger.lastAskedId
+	const next = { ...ledger, askingId: null, lastAskedId, nextIntention: '' }
 	if (askingId === null) return next
 	const finished = ledger.pomos.find((p) => p.id === askingId)?.finished
 	const intention = nextIntention.trim() || (finished ? '' : ledger.intention)
@@ -441,13 +448,12 @@ function returnToWork(ledger: LedgerState): LedgerState {
 		workedMs: workedOf(asked),
 		runningSince: null,
 	}
-	const replaced = ledger.intention === asked.intention ? '' : ledger.intention
 	return {
 		...ledger,
 		pomos: replacePomo(ledger.pomos, reopened),
 		askingId: null,
 		intention: asked.intention,
-		nextIntention: ledger.nextIntention || replaced,
+		nextIntention: ledger.nextIntention === asked.intention ? '' : ledger.nextIntention,
 	}
 }
 
@@ -499,7 +505,9 @@ export function afterJoin(
 	const closedOne = pomos.some((p, i) => p !== ledger.pomos[i])
 	let next = { ...ledger, pomos, askingId: closedOne ? null : ledger.askingId }
 
-	if (clock.phase === 'work' && next.askingId !== null) next = startNextWork(next)
+	// the device did not see which break this work came from, so it remembers none
+	if (clock.phase === 'work' && next.askingId !== null)
+		next = { ...startNextWork(next), lastAskedId: null }
 
 	const open = openPomo(next.pomos)
 	if (open) {

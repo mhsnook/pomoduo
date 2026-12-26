@@ -65,6 +65,11 @@ module combinedTest {
   run aLineToldAsItsWorkIsSkippedIsSeenTest = workOverAsItIsTold.expect(and {
     aFriendSeesTheNextIntention, not(aFriendSeesALineAhead), friendSees("you") == 1,
   })
+  /// The same with the line typed after the room had left that work phase. The friend
+  /// sees it in the break. This takes a send in the gap between two rows.
+  run aLineToldBeforeTheLastRowIsSeenTest = typedAsItsWorkIsSkipped.expect(and {
+    aFriendSeesALineAhead, friendSees("you") == 1,
+  })
   run theNextIntentionIsTakenOnTheStartTest = startsStoppedWork.expect(and {
     ledgerOf("you").get(2).intention == 1, nextIntentionOf("you") == 0, friendSees("you") == 1,
   })
@@ -75,16 +80,20 @@ module combinedTest {
   /// New here: a friend does not see it until the work starts.
   run aLineTypedBeforeTheStartWaitsTest = lineBeforeStart.expect(hasNothingToTell("you"))
     .then(does("you", start)).then(tells("you")).expect(friendSees("you") == 1)
+  /// The same for a line typed while work is paused.
+  run aLineTypedWhilePausedWaitsTest = lineWhilePaused(NoFault).expect(hasNothingToTell("you"))
   /// As built it is never sent.
   run aLineTypedWithNoConnectionIsToldLaterTest = lineWithNoConnection
     .then(tells("you")).expect(friendSees("you") == 1)
 
-  // The wider rule, which tells a line typed before the start and nothing else
+  // The wider rule, which tells a line typed in stopped work, and nothing else more
 
   run theWiderRuleTellsALineBeforeTheStartTest =
     lineBeforeStartTold(TypedLineIsSent).expect(and {
       friendSees("you") == 1, not(aFriendSeesTheNextIntention),
     })
+  run theWiderRuleTellsALineTypedWhilePausedTest =
+    lineWhilePaused(TypedLineIsSent).then(tells("you")).expect(friendSees("you") == 1)
   run theWiderRuleTellsNothingInStoppedWorkTest =
     intoStoppedWorkWith(TypedLineIsSent).expect(hasNothingToTell("you"))
   run theWiderRuleTellsNothingAfterAFailedStartTest =
@@ -193,6 +202,13 @@ module combinedTest {
   /// The room ran one minute of it, and the page two.
   run aPageThatWorkedOnAloneKeepsItsTimeTest = skippedWithoutYou.expect(and {
     ledgerOf("you").get(1).open == false, minutesOn("you", 1) == 2, minutesOf.get(1) == 1,
+  })
+
+  /// New here. The page ran one minute of work with no connection, and the ledger has
+  /// two: that one in the second pomo, and the room's in the third.
+  run aMinuteWithNoConnectionCanCountTwiceTest = aMinuteBehind.expect(and {
+    not(aPomoIsLost), not(aPomoIsThereTwice),
+    minutesOn("you", 2) == 1, minutesOn("you", 3) == 1,
   })
 
   // One number is one pomo

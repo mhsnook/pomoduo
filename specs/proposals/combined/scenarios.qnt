@@ -209,6 +209,14 @@ module scenarios {
     .then(roomAnswers("friend")).then(roomAnswers("friend"))
     .then(bothHear).then(tellsIntention("you")).then(bothHear)
 
+  /// The friend presses both, and you type a next intention before you hear. It is told
+  /// between the two rows.
+  run typedAsItsWorkIsSkipped = cardIsUp
+    .then(press("friend", skip)).then(press("friend", skip))
+    .then(roomAnswers("friend")).then(roomAnswers("friend"))
+    .then(typesNextIntention("you"))
+    .then(bothHear).then(tellsIntention("you")).then(bothHear)
+
   /// The answer to one press is never counted, and later both press "Skip to
   /// break" at once.
   run bothSkipWithOneUnanswered = answersOutOfOrder
@@ -282,6 +290,10 @@ module scenarios {
   run lineBeforeStart = init.then(typesIntention("you"))
   run lineBeforeStartTold(made: Fault): bool =
     initWith(made).then(typesIntention("you")).then(tellsIntention("you"))
+
+  /// A line typed in the intention box while work is paused.
+  run lineWhilePaused(made: Fault): bool = initWith(made).then(does("you", start))
+    .then(minutePasses).then(does("you", pause)).then(typesIntention("you"))
 
   /// A line typed in the intention box while work runs and the connection is gone.
   run lineWithNoConnection = init.then(does("you", start)).then(losesConnection("you"))
@@ -370,6 +382,14 @@ module scenarios {
     .then(pageRollsOver("you")).then(pageRollsOver("friend")).then(roomWakesUp)
     .then(rowArrives("friend"))
     .then(regainsConnection("you")).then(rowArrives("you")).then(rowArrives("you"))
+
+  /// The connection goes in the break. The friend starts the second work phase at once,
+  /// and skips on to the third. Your page is a minute behind, by its own timer.
+  run aMinuteBehind = cardIsUp.then(losesConnection("you"))
+    .then(friendDoes(skip)).then(minutePasses).then(pageRollsOver("you"))
+    .then(friendDoes(skip)).then(friendDoes(skip)).then(minutePasses)
+    .then(regainsConnection("you"))
+    .then(rowArrives("you")).then(rowArrives("you")).then(rowArrives("you"))
 
   // What a run comes to, for the tests to expect.
 

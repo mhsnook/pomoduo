@@ -11,6 +11,18 @@ module proposed {
   ).* from "./pomoduo"
 }
 
+/// More of everything, for `lively`.
+module proposedLively {
+  import clock.* from "../../clock"
+  import work.* from "./work"
+  import device.* from "./device"
+  import pomoduo(
+    DEVICES = Set("you", "friend"), OTHERS = Set(), LENGTHS = { work: 2, rest: 1 },
+    TAKING_TURNS = false,
+    BUDGET = { minutes: 12, presses: 10, lines: 3, answers: 2, troubles: 5 }
+  ).* from "./pomoduo"
+}
+
 module proposedAlone {
   import clock.* from "../../clock"
   import work.* from "./work"
@@ -18,7 +30,7 @@ module proposedAlone {
   import pomoduo(
     DEVICES = Set("you"), OTHERS = Set(), LENGTHS = { work: 2, rest: 1 },
     TAKING_TURNS = false,
-    BUDGET = { minutes: 6, presses: 4, lines: 3, answers: 2, troubles: 2 }
+    BUDGET = { minutes: 12, presses: 10, lines: 3, answers: 2, troubles: 5 }
   ).* from "./pomoduo"
 }
 

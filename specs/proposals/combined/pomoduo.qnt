@@ -33,8 +33,10 @@ module pomoduo {
   /// a later work phase, whether or not the page has heard of it.
   /// `lasted` is the minutes the room's clock ran in each work phase, and `alone` those
   /// that this page's own clock did with no connection.
-  type Truth = { ran: int -> int, lasted: int -> int, alone: int -> int, drafts: Set[int], waiting: int -> int,
-    filed: Set[int] }
+  type Truth = {
+    ran: int -> int, lasted: int -> int, alone: int -> int,
+    drafts: Set[int], waiting: int -> int, filed: Set[int],
+  }
 
   /// The mistake put in at the start of a run, for the tests. None is the proposal.
   var mistake: Fault
@@ -103,7 +105,8 @@ module pomoduo {
       devices' = DEVICES.mapBy(id =>
         { ...joins(newDevice(LENGTHS, false), { row: start.row, work: 1, ran: Map(1 -> 0) }),
           owes: false }),
-      truths' = DEVICES.mapBy(_ => { ran: Map(), lasted: Map(), alone: Map(), drafts: Set(), waiting: Map(), filed: Set() }),
+      truths' = DEVICES.mapBy(_ => { ran: Map(), lasted: Map(), alone: Map(),
+        drafts: Set(), waiting: Map(), filed: Set() }),
       spent' = { minutes: 0, presses: 0, lines: 0, answers: 0, troubles: 0 },
     }
   }
@@ -267,8 +270,8 @@ module pomoduo {
   }
 
   /// The device tells the room its intention when what it `sends` is not what it sent
-  /// last, and on joining. It may be at any moment, with presses unanswered and rows
-  /// on their way.
+  /// last, and on joining. The named paths take it at any moment, with presses
+  /// unanswered and rows on their way.
   def aboutToTell(device: Device): bool =
     device.page == Live and device.online
       and (device.owes or sends(device, mistake) != device.told)
@@ -281,6 +284,10 @@ module pomoduo {
         devices.put(id, { ...device, told: line, owes: false }), [], spent),
     }
   }
+
+  /// In the app it goes out 400 ms after it changes. The random runs take whatever was
+  /// on its way to have arrived by then, as the as-built model does.
+  action tellsLater(id: str): bool = all { isSettled(id), tellsIntention(id) }
 
   /// The intention box is on the page in work, and while it is connecting.
   action typesIntention(id: str): bool = {
@@ -335,7 +342,7 @@ module pomoduo {
         device.requests == [],
         device.nothings == Set(),
         device.online implies device.inbox == [],
-        not(aboutToTell(device)),
+        not(isSettled(id) and aboutToTell(device)),
         not(aboutToSpeak(device)),
       }
     }),
@@ -351,10 +358,12 @@ module pomoduo {
         devices' = DEVICES.mapBy(id => {
           val device = deviceAged(devices.get(id))
           val ledger = device.ledger
-          if (not(working and isUp(id) and device.shown.running)) device
+          // with no connection, the work phase is the one by the page's own clock
+          val runs = if (isThere(id)) number else device.work
+          if (not(isUp(id) and device.shown.running)) device
           else { ...device, ledger: { ...ledger, pomos: ledger.pomos.keys().mapBy(k => {
             val pomo = ledger.pomos.get(k)
-            if (pomo.open) { ...pomo, phases: pomo.phases.union(Set(number)) } else pomo
+            if (pomo.open) { ...pomo, phases: pomo.phases.union(Set(runs)) } else pomo
           }) } }
         }),
         truths' = DEVICES.mapBy(id => {
@@ -468,7 +477,7 @@ module pomoduo {
       rowArrives(id),
       nothingArrives(id),
       pageRollsOver(id),
-      tellsIntention(id),
+      tellsLater(id),
       typesIntention(id),
       typesNextIntention(id),
       answersAny(id),
@@ -511,6 +520,22 @@ module pomoduo {
     any {
       withDropouts, withReloads, answerOvertakes(id),
       picks(id), usesCall(id), tellsPlace(id),
+    }
+  }
+
+  /// Everything in order too, with fewer steps that lead nowhere: time passes only
+  /// while the room's clock runs, and the presses are the ones that change the phase.
+  /// Random runs of this get further, and find mistakes that those of `inOrder` miss.
+  action lively = {
+    nondet id = DEVICES.oneOf()
+    nondet command = Set(simply(Start), simply(Skip), nudge(-1)).oneOf()
+    any {
+      all { room.row.clock.running, minutePasses },
+      roomWakesUp, pageRollsOver(id),
+      press(id, command), roomAnswers(id), requestFails(id),
+      rowArrives(id), nothingArrives(id),
+      typesNextIntention(id), tellsLater(id), answersAny(id),
+      closesPage(id), opensPage(id), losesConnection(id), regainsConnection(id),
     }
   }
 

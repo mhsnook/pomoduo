@@ -53,7 +53,7 @@ const commandOf = (row: ClockRow) =>
 /**
  * This device's connection to one session.
  *
- * It shows the room's clock, with two exceptions from tree/rules.md: your own
+ * It shows the room's clock, with two exceptions: your own
  * press shows at once, and your timer keeps that prediction until every press
  * you made is answered. Another member's change still shows the moment it
  * arrives. Each command reaches the video exactly once. The device also flips

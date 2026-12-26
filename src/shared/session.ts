@@ -6,7 +6,8 @@
  * `handle` takes what the session holds, one thing that happened, and the time,
  * and answers with the rows to write and when to wake next. It reads no storage
  * and no clock of its own, so the session's Durable Object and anything that
- * stands in for it run the same rules. The rules live in tree/rules.md.
+ * stands in for it run the same rules. docs/state-machines.md has the rules
+ * under "Being in a session".
  */
 
 import { apply, type Clock, clockOf, type Command, freshClock } from './clock'

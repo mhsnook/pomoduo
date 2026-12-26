@@ -8,10 +8,9 @@ synced through party-db.
 
 ## Where things are
 
-- `tree/` is the theory: what is valuable, what is decided, what is open.
-  Read `tree/readme.md` first. Settle questions there before building them.
-- `docs/` describes only what the code does today. Update it when behaviour
-  changes.
+- `docs/` describes what the code does today, and the promises it keeps.
+  `docs/state-machines.md` is every state the app moves through; change a
+  model there before building on it. Update `docs/` when behaviour changes.
 - `CONTEXT.md` is the glossary. Use its words in code, copy, and commits.
 - `src/shared/` holds pure modules: no storage, no network, and no clock of
   their own. A rule written here runs the same in the room, on every device,

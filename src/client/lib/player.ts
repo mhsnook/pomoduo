@@ -3,7 +3,7 @@
  * each player to play or pause as the clock moves, and the player reports back
  * every change, including the ones the page asked for. Only a change that goes
  * against what the page last told it is a click on the video, and a click is a
- * command. The rules are in tree/rules.md, "A video moves once per command".
+ * command. The rules are in docs/state-machines.md, "The players".
  */
 
 /**

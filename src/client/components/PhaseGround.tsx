@@ -26,9 +26,11 @@ export function PhaseGround({
 		const still = lessMotion || matchMedia('(prefers-reduced-motion: reduce)').matches
 		const clock = clockRef.current?.getBoundingClientRect()
 		if (!shown.under || still || !clock) return
-		// a clock scrolled out of view spreads from the edge it left by
-		const x = within(clock.left + clock.width / 2, innerWidth)
-		const y = within(clock.top + clock.height / 2, innerHeight)
+		// a clock scrolled out of view spreads from the edge it left by, and one
+		// hidden behind History has no place, so the middle stands in for it
+		const hidden = clock.width === 0
+		const x = hidden ? innerWidth / 2 : within(clock.left + clock.width / 2, innerWidth)
+		const y = hidden ? innerHeight / 2 : within(clock.top + clock.height / 2, innerHeight)
 		over.current?.animate(
 			{ clipPath: [`circle(0% at ${x}px ${y}px)`, `circle(150% at ${x}px ${y}px)`] },
 			SPREAD,

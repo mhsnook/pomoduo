@@ -7,7 +7,6 @@ import { read, write } from './storage'
 
 export type Settings = {
 	videos: Record<Phase, string[]>
-	showLedger: boolean
 	lessMotion: boolean
 	/** The name the other members see next to your changes. */
 	name: string
@@ -20,7 +19,6 @@ export const DEFAULT_SETTINGS: Settings = {
 		work: ['uNw_a7HFwvg', 'CFGLoQIhmow'],
 		break: ['zjiU2YAlYKY', 'NF-kLy44Hls'],
 	},
-	showLedger: true,
 	lessMotion: false,
 	name: '',
 }
@@ -41,7 +39,6 @@ export function normalizeSettings(stored: unknown): Settings {
 			: DEFAULT_SETTINGS.videos[p]
 	return {
 		videos: { work: videos('work'), break: videos('break') },
-		showLedger: s.showLedger ?? DEFAULT_SETTINGS.showLedger,
 		lessMotion: s.lessMotion ?? DEFAULT_SETTINGS.lessMotion,
 		name: typeof s.name === 'string' ? s.name : DEFAULT_SETTINGS.name,
 	}

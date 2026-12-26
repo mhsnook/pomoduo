@@ -20,8 +20,12 @@ The line drafted during a break for the pomo after it. Stays on the device until
 work starts, then becomes the intention.
 
 **Ledger**:
-A person's list of pomos for a work day. Work days roll over at 4am.
+A person's list of pomos for a work day. Work days roll over at 4am. The screen
+calls looking back over it History.
 _Avoid_: history, log
+
+**Complete week**:
+Monday to Sunday, in work days, once it is over. The average is made of these.
 
 **Playlist**:
 The videos that play during one phase. Each phase has one, and it keeps its

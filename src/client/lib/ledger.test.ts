@@ -16,7 +16,6 @@ import {
 	loadLedger,
 	newPomo,
 	openPomo,
-	pastDays,
 	pauseWork,
 	type Pomo,
 	pomoFromDraft,
@@ -115,7 +114,7 @@ describe('resolveDay', () => {
 	})
 })
 
-describe('pastDays and dayTotals', () => {
+describe('dayTotals', () => {
 	const pomo = (id: string, day: string, hour: number, minutes: number | null): Pomo => ({
 		id,
 		day,
@@ -132,22 +131,6 @@ describe('pastDays and dayTotals', () => {
 		confirmed: false,
 	})
 
-	it('groups the other days newest first, each in start order', () => {
-		const pomos = [
-			pomo('a', '2026-09-06', 11, 25),
-			pomo('b', '2026-09-08', 9, 25),
-			pomo('c', '2026-09-07', 14, 25),
-			pomo('d', '2026-09-06', 9, 25),
-		]
-		expect(pastDays(pomos, '2026-09-08').map((d) => d.day)).toEqual([
-			'2026-09-07',
-			'2026-09-06',
-		])
-		expect(pastDays(pomos, '2026-09-08')[1].pomos.map((p) => p.id)).toEqual(['d', 'a'])
-	})
-	it('leaves out the day being worked on, and every day when that is the only one', () => {
-		expect(pastDays([pomo('a', '2026-09-08', 9, 25)], '2026-09-08')).toEqual([])
-	})
 	it('counts every pomo but only totals the finished ones', () => {
 		const pomos = [pomo('a', '2026-09-06', 9, 25), pomo('b', '2026-09-06', 10, null)]
 		expect(dayTotals(pomos)).toEqual({ count: 2, minutes: 25 })

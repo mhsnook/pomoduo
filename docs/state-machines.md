@@ -305,6 +305,43 @@ Invariants:
 - Ignoring the card changes no pomo. The answers stay missing and can be given
   from the edit dialog at any time.
 
+### Looking back
+
+`src/client/lib/history.ts` turns the pomos into the two History views, as pure
+functions of the pomos and the time. They read only what this device saved. Until
+the page has joined the room, a pomo that a closed tab left open is shown ending
+at its full length at most.
+Weeks run Monday to Sunday, in work days.
+
+**Week.** A column per day and a block per pomo: its height is the time worked,
+its colour is `onTask`, and it is an outline when `onTask` is missing, whatever
+`confirmed` says. The arrows turn to the nearest week that has a pomo, and to
+this one. Pressing a block opens the edit dialog, and the chosen day's pomos are
+listed below with their times and answers.
+
+**Average.** One week made from several, lined up by weekday and by place in the
+day, so every first pomo of a Monday is taken together:
+
+- It looks at the last six complete weeks that have a pomo. This week is never
+  one of them, and a late night past 4am is still in the week of the day being
+  worked on. A week with no pomos is passed over, and the page says how many
+  were. The first week counts once it is over, whatever day it started on.
+- With four or more, it leaves out the most unusual one. Each pomo's minutes are
+  compared with the mean of the other weeks' minutes at the same weekday and
+  place, counting a missing pomo as none, and the week with the largest total
+  difference goes. On a tie the newest goes. Answers play no part. With fewer
+  than four it leaves out none.
+- A block's height is the mean time worked over the weeks that got that far. It
+  is paler the fewer of them did.
+- Its colour is the mean of the answers given, between the two nearest colours.
+  A pomo without an answer counts towards the height and how pale the block is,
+  not the colour. With no answers at all the block is an outline.
+- The time under a day is what its blocks add up to: what the day comes to when
+  you get through all of it. Only the headline, Monday to Friday, allows for how
+  often you get that far.
+- The page says how many weeks are in the average, the dates they span, and the
+  dates of the week left out. With no complete week it says it needs one.
+
 ### Joining
 
 `afterJoin` runs once, when the connection is first live and before any change
@@ -401,7 +438,8 @@ player, more than 800 ms after it told it.
 If a player told to play is not playing 1.5 seconds later, the browser has
 blocked the sound, and the next click or key anywhere tries again.
 
-Both players stay on the page in every phase, so either can be clicked. The
+Both players stay on the page in every phase, and while History is open, so
+either can be clicked. The
 current phase's is the larger, and in a yap break, when neither plays, they are
 the same size. Neither is ever smaller than 200 by 200 px, and nothing on the
 page is drawn over them except an open dialog: each playlist opens below its
@@ -412,6 +450,13 @@ keeps the last phase's colour behind the page and spreads the new one over it
 from the middle of the clock. The clock shrinks in a break and the players
 trade sizes at the same time. With "Less motion" on, or when the system asks for
 reduced motion, all of it happens at once.
+
+**History.** `src/client/components/History.tsx`. The "History" button puts the
+history views where the intention box or the card, the clock and its controls
+were, and "Back to the clock" puts those back as they were. Nothing else moves: the clock keeps
+running, the players stay mounted at their own size below the views, and the
+side column keeps the time left, the call, the vote and today's pomos. A phase
+change leaves History open.
 
 **Joining.** Once the connection is live the page catches the ledger up,
 once, as [Joining](#joining) says. If the visit came from the front page and the clock is stopped, it then

@@ -79,9 +79,10 @@ export function EditPomoDialog({
 	return (
 		<Modal testId="edit-dialog" onDismiss={onDismiss}>
 			<h2 className="font-display text-2xl">Edit this pomo</h2>
-			<div className="grid gap-3 sm:grid-cols-3">
+			<div className="grid gap-3 sm:grid-cols-2">
 				<SettingInput
 					testId="edit-day"
+					className="sm:col-span-2"
 					label="Filed under"
 					type="date"
 					value={draft.day}
@@ -108,19 +109,6 @@ export function EditPomoDialog({
 				value={draft.intention}
 				onChange={(v) => set({ intention: v })}
 			/>
-			<label className="font-ui flex flex-col gap-1 text-sm">
-				<span className="opacity-70">Note</span>
-				<textarea
-					id="edit-note"
-					data-testid="edit-note"
-					autoFocus={focusNote}
-					value={draft.note}
-					onChange={(e) => set({ note: e.target.value })}
-					rows={3}
-					placeholder="- a bullet or two of markdown"
-					className="textarea w-full font-mono text-sm"
-				/>
-			</label>
 			<div className="grid gap-3 sm:grid-cols-2">
 				<AnswerSelect
 					testId="edit-finished"
@@ -137,6 +125,19 @@ export function EditPomoDialog({
 					onChange={(onTask) => set({ onTask })}
 				/>
 			</div>
+			<label className="font-ui flex flex-col gap-1 text-sm">
+				<span className="opacity-70">Note</span>
+				<textarea
+					id="edit-note"
+					data-testid="edit-note"
+					autoFocus={focusNote}
+					value={draft.note}
+					onChange={(e) => set({ note: e.target.value })}
+					rows={3}
+					placeholder="- a bullet or two of markdown"
+					className="textarea w-full font-mono text-sm"
+				/>
+			</label>
 			{error && (
 				<p data-testid="edit-error" className="text-error text-sm">
 					{error}

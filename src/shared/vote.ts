@@ -1,6 +1,6 @@
 /**
  * The break vote: what kind of break a pomo ends in. The rules are in
- * tree/rules.md, "The break vote and its bank".
+ * docs/state-machines.md, "The break vote".
  */
 
 export type BreakKind = 'dance' | 'yap'

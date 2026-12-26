@@ -6,8 +6,8 @@ together, see [`architecture.md`](architecture.md). The words are defined in
 [`CONTEXT.md`](../CONTEXT.md).
 
 [The domain](#the-domain) names the parts and how they drive each other. Then
-come the machines, the design demo worked against them, the promises, and what
-is still open.
+come the machines, the design demo worked against them, the promises, the specs
+that check them, and what is still open.
 
 Each machine lists its invariants by name. A name marked **not kept** is what
 the machine is meant to hold and does not, with the path that breaks it. Times
@@ -338,7 +338,7 @@ Invariants:
   when a socket drops and comes back. The room takes the member off the call,
   and the device, still on it, has nothing new to send. Their page says they
   are on the call, and everyone else sees them off it and stops pulling their
-  mic.
+  mic. Joining the call while the socket is down does the same.
 
 ## A pomo
 
@@ -636,7 +636,8 @@ Invariants:
   happens when the request fails, and when another change reaches the room
   first. "Skip to break" with no connection puts the clock back in work while
   the ledger has already ended the pomo. Two people pressing it together leaves
-  the room in work and both ledgers in a break.
+  the room in work, and the ledger of whoever's press came second in a break. The
+  other hears the second press as anyone's change, and starts a new pomo.
 
 **Server time.** `src/client/lib/server-time.ts`. The offset starts as a
 guess from the wall clock, is measured once on joining, and moves after that
@@ -928,6 +929,13 @@ ledger is told of. These are the ways around it:
   clock goes back to work and runs to the end with no pomo open, and those 24
   minutes are in no ledger. Later than a minute in, the pomo is filed short.
   Any other clock change in that work phase opens a new pomo for the rest.
+- Another change that crosses yours. "Start over" reaching the room just before
+  your "Start" leaves the pomo stopped while the clock runs. Two jumps back at
+  once can leave one pomo open through a break and into the next work phase.
+- A page that rolls over by itself just before someone's "+1 min" arrives. It has
+  filed the pomo, the row takes it back to work, and a stretch is not a jump
+  back, so a second pomo opens for the same work phase. Nothing was lost and
+  nobody was away.
 - The device was not there to see the clock move. A pomo closed on joining is
   not being asked about, so a jump back into work from that break opens a
   second pomo for the same work phase. A jump back into work while the device
@@ -958,6 +966,59 @@ is drawn over the whole page, players included, while the video may be playing.
 failed press is the one that matters there, since nobody else is moving the
 clock.
 
+## The specs
+
+`specs/` holds these machines as a model in [Quint](https://quint-lang.org), and
+checks the promises that are about state: 1, 3, 4, 5, 6, and 10. The other four
+are about the page.
+
+- `pnpm spec` checks the types and runs the named tests. It is not part of
+  `pnpm check`, because it takes more than ten seconds.
+- `pnpm spec:full` is a first draft. It takes random runs with fixed seeds, then
+  every run of some smaller models. It needs Java and takes several minutes.
+
+| Module                             | What it covers                                                                                 |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `clock.qnt`, `vote.qnt`            | The clock and its commands, the break vote and the bank.                                       |
+| `session.qnt`                      | The room: the roster, sockets, the alarm, the end of an empty session, the call's column.      |
+| `call.qnt`                         | A device's half of the call, on or off.                                                        |
+| `ledger.qnt`                       | The pomos, the card, both intentions, and joining.                                             |
+| `device.qnt`                       | A press and its answer, rows from the room, the device's own timer, reloads.                   |
+| `pomoduo.qnt`                      | One room with its devices, all that can go wrong between them, and the promises as properties. |
+| `clockCheck.qnt`, `roomCheck.qnt`  | The clock's invariants, and the room's and the call's, on their own.                           |
+| `scenarios.qnt`, `pomoduoTest.qnt` | Named paths, and what each comes to as built and with the fix.                                 |
+| `faults.qnt`                       | Mistakes put in on purpose, to show that the checks notice.                                    |
+| `instances.qnt`                    | The sizes the product is checked at.                                                           |
+
+A minute is the smallest step of time, work is two of them and a break is one.
+Notes, "Stayed on task?", the edit dialog, the work day, two tabs, muting and the
+players are left out.
+
+A promise the app breaks today is a test that passes and says so, such as
+`aFailedSkipLosesThePomoTest`. When the app changes, change the model with it, and
+that test will fail.
+
+This is a first pass. What follows is from the named tests and from checking small
+models: one device followed, a friend who presses, and at most three presses.
+
+**As built.** Promises 4 and 5 held on every run checked. So did promise 3 for as
+long as no press was lost, no two changes crossed, and nobody was away. Otherwise
+promise 3 fails in the ways listed [above](#promises-and-where-they-are-kept), and
+so do promise 1 and the card on a reload with no connection.
+
+**With one way in for the room's clock.** This is modelled but not finished.
+`pageHearsEveryChange` held, and it closes the skip pressed together, the "Start
+over" that crosses a "Start", and the failed skip under a minute. What it leaves:
+
+- A failed "Skip to break" a minute or more in files a second pomo, where it was
+  filed short before. The pomo is already filed, and being told of work again
+  opens another. Telling the page of the failed skip as a jump back reopens it
+  instead, but a failed jump back out of work then makes a second pomo.
+- Presses that cross near the end of a phase, the "+1 min" above, and answers
+  that arrive out of order still break promise 3.
+- What comes of the device being away stays as it is.
+- Promise 1 is no better. Both of its ways through are still there.
+
 ## Simpler than this
 
 Places where there is more state than the behaviour needs. These are proposals
@@ -967,7 +1028,7 @@ only.
   `change` and tells the page; the answer to your own press goes through
   `settle` and does not. Sending both through `change` when the phase or the
   running differs would keep `pageHearsEveryChange`, and with it most of
-  promise 3.
+  promise 3. [The specs](#the-specs) say what it leaves.
 - **Say everything again on each new socket.** `member` and `voice` are sent
   when they change. Sending both whenever the socket opens would keep
   `connectedMeansListed` and `halvesAgree`, with no new state.
@@ -1015,8 +1076,9 @@ The clock and the session:
   `src/client/session/connection.ts:152`
 - An answer that arrives after a newer row is ignored, and its press is never
   counted as answered. From then on the device would show its own predictions.
-  It needs a socket that reconnects too far behind to be replayed, or a press
-  made while connecting. `src/client/session/connection.ts:190`
+  It needs a socket that reconnects too far behind to be replayed, a press made
+  while connecting, or two quick presses whose answers arrive out of order.
+  `src/client/session/connection.ts:190`
 - Each keystroke in the minutes sends the new length to everyone, so typing 45
   passes through 4. Emptying the box puts the old number back.
   `src/client/SessionPage.tsx:856`

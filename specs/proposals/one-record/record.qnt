@@ -77,10 +77,10 @@ module record {
   }
 
   /// A phase that has run out is over, whether or not the room has said so yet.
-  pure def settled(rows: Rows): Rows = changed(rows, simply(Rollover))
+  pure def rolledOver(rows: Rows): Rows = changed(rows, simply(Rollover))
 
   pure def aMinuteOn(rows: Rows): Rows = {
-    pure val from = settled(rows)
+    pure val from = rolledOver(rows)
     {
       ...from,
       now: from.now + 1,
@@ -92,5 +92,5 @@ module record {
 
   /// Rows written `ago` minutes ago, read now.
   pure def readAfter(rows: Rows, ago: int): Rows =
-    settled(range(0, ago).foldl(rows, (so, _) => aMinuteOn(so)))
+    rolledOver(range(0, ago).foldl(rows, (so, _) => aMinuteOn(so)))
 }

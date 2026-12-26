@@ -21,12 +21,13 @@ module pomoduo {
 
   const DEVICES: Set[str]
   const LENGTHS: Lengths
-  const FAULT: Fault
   const BUDGET: Budget
 
   /// By `optimistic`.
   var worlds: bool -> World
   var spent: Budget
+  /// A mistake put in on purpose, or none.
+  var fault: Fault
 
   /// For checking only. The minutes each work phase ran, and those each person was
   /// connected for; what they last pressed on each pomo; the lines typed for work
@@ -56,6 +57,7 @@ module pomoduo {
   action moves(now: bool -> World, cost: Budget, seen: Truth): bool = all {
     worlds' = now,
     spent' = cost,
+    fault' = fault,
     truth' = {
       ...seen,
       drafts: DEVICES.fold(seen.drafts, (drafts, id) => {
@@ -75,16 +77,23 @@ module pomoduo {
   action happens(after: (World, bool) => World, cost: Budget): bool =
     moves(SETTINGS.mapBy(o => after(worlds.get(o), o)), cost, truth)
 
-  action init = {
+  action startsWith(mistake: Fault): bool = {
     val start = newWorld(DEVICES, LENGTHS)
     all {
       worlds' = SETTINGS.mapBy(_ => start),
+      fault' = mistake,
       spent' = { minutes: 0, presses: 0, lines: 0, answers: 0, troubles: 0 },
       truth' = {
         ran: Map(), connected: DEVICES.mapBy(_ => Map()), pressed: DEVICES.mapBy(_ => Map()),
         drafts: Set(), filed: DEVICES.mapBy(_ => Set()),
       },
     }
+  }
+
+  action init = startsWith(NoFault)
+  /// The mistake is there from now on.
+  action withMistake(mistake: Fault): bool = all {
+    worlds' = worlds, spent' = spent, truth' = truth, fault' = mistake,
   }
 
   /// Whether a thing can happen, in either setting.
@@ -111,11 +120,11 @@ module pomoduo {
   }
   action rowArrives(id: str): bool = all {
     isOnline(id), inEither((w, _) => w.devices.get(id).inbox != []),
-    happens((w, _) => if (w.devices.get(id).inbox == []) w else nextArrives(w, id, FAULT), spent),
+    happens((w, _) => if (w.devices.get(id).inbox == []) w else nextArrives(w, id, fault), spent),
   }
   action answerOvertakes(id: str): bool = all {
     isOnline(id), inEither((w, _) => length(w.devices.get(id).inbox) > 1),
-    happens((w, _) => if (w.devices.get(id).inbox == []) w else newestArrives(w, id, FAULT), spent),
+    happens((w, _) => if (w.devices.get(id).inbox == []) w else newestArrives(w, id, fault), spent),
   }
   action requestIsLost(id: str): bool = all {
     mayFail(id), inEither((w, _) => w.devices.get(id).requests != []),
@@ -127,12 +136,12 @@ module pomoduo {
     happens((w, _) => if (isTaken(w, id)) answerFails(w, id) else w, troubleFor(id)),
   }
   action tellsIntention(id: str): bool = all {
-    inEither((w, o) => hasToTell(w.devices.get(id), id, o, FAULT)),
-    happens((w, o) => tells(w, id, o, FAULT), spent),
+    inEither((w, o) => hasToTell(w.devices.get(id), id, o, fault)),
+    happens((w, o) => tells(w, id, o, fault), spent),
   }
   action roomWakesUp = all {
     inEither((w, _) => roomIsDue(w)),
-    happens((w, _) => if (roomIsDue(w)) roomWakes(w, FAULT) else w, spent),
+    happens((w, _) => if (roomIsDue(w)) roomWakes(w, fault) else w, spent),
   }
 
   action typesFor(id: str, work: int): bool = all {
@@ -149,7 +158,7 @@ module pomoduo {
     {
       val pressed = truth.pressed.get(id)
       val had = if (pressed.keys().contains(work)) pressed.get(work) else NotAnswered
-      moves(SETTINGS.mapBy(o => answers(worlds.get(o), id, work, answer, onCard, FAULT)),
+      moves(SETTINGS.mapBy(o => answers(worlds.get(o), id, work, answer, onCard, fault)),
         { ...spent, answers: spent.answers + 1 },
         { ...truth, pressed: truth.pressed.put(id,
           pressed.put(work, if (had == answer) NotAnswered else answer)) })
@@ -248,16 +257,16 @@ module pomoduo {
   /// A device with nothing on its way shows the room's clock, and a ledger of the
   /// room's work rows and its own notes. So any two of them show the same.
   val quietMeansSame = inBoth((w, o) => DEVICES.filter(id => isQuietIn(id, o)).forall(id => and {
-    pictureOf(id, o) == settled(w.rows),
-    ledgerShown(id, o) == ledgerOf(settled(w.rows), w.devices.get(id).notes, id),
+    pictureOf(id, o) == rolledOver(w.rows),
+    ledgerShown(id, o) == ledgerOf(rolledOver(w.rows), w.devices.get(id).notes, id),
   }))
 
   /// From here, with no more presses or trouble, one alarm and two rounds of
   /// deliveries leave every device quiet and nothing more to say.
   val quietComes = inBoth((w, o) => {
-    val rest = atRest(w, o, FAULT)
+    val rest = atRest(w, o, fault)
     not(roomIsDue(rest)) and DEVICES.forall(id => and {
-      isQuiet(rest.devices.get(id)), not(hasToTell(rest.devices.get(id), id, o, FAULT)),
+      isQuiet(rest.devices.get(id)), not(hasToTell(rest.devices.get(id), id, o, fault)),
     })
   })
 
@@ -300,4 +309,15 @@ module pomoduo {
     val away = opens(closes(losesConnection(w, id), id), id)
     picture(away.devices.get(id), o) == picture(w.devices.get(id), false)
   }))
+
+  // What random runs should reach, to say something
+
+  val aPictureIsAhead = DEVICES.exists(id => pictureOf(id, true) != pictureOf(id, false))
+  val twoPomosRan = DEVICES.exists(id => ledgerShown(id, false).keys().filter(n =>
+    ledgerShown(id, false).get(n).minutes >= MIN_POMO).size() > 1)
+  val theFriendSeesALine = DEVICES.exists(id => worlds.get(false).rows.lines.get(id) > 0)
+  val cardWithNoRoom = DEVICES.exists(id => cardShows(id, false) and not(isOnline(id)))
+  val aSessionEnded = worlds.get(false).rows.work > 100
+  val workWasReopened = DEVICES.exists(id =>
+    truth.filed.get(id).exists(n => isOpen(worlds.get(false).rows, n)))
 }

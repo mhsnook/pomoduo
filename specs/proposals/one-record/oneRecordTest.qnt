@@ -7,7 +7,7 @@ module oneRecordTest {
   import record.* from "./record"
   import notes.* from "./notes"
   import world.* from "./world"
-  import scenarios(MISTAKE = NoFault).* from "./scenarios"
+  import scenarios.* from "./scenarios"
 
   // Promise 3
 
@@ -136,11 +136,11 @@ module oneRecordTest {
   run anAnswerOutlivesAJumpBackTest = jumpBackAfterAnswer.expect(and {
     holdsAtRest, pomoOf("you", 1).open, pomoOf("you", 1).finished == SaidFinished,
   })
-  run aLateAnswerMovesNoLineTest = firstAnsweredInLaterWork.expect(and {
+  run aLateAnswerMovesNoLineTest = oneLineForTwo.then(answersTheFirst).expect(and {
     holdsAtRest, pomoOf("you", 2).line == 1, friendSees("you") == 1,
   })
   run pressingWithNoConnectionShowsForAMomentTest = pressWithNoConnection
-    .expect(allHolds and not(picturesAgree)).then(failsFor("you"))
+    .expect(allHolds and not(picturesAgree)).then(isLost("you"))
     .expect(allHolds and picturesAgree and shows("you", Work, 1))
 
   // Still wrong
@@ -158,4 +158,22 @@ module oneRecordTest {
     .expect(allHolds and cardFor("you", 2) and minutesFor("you") == Map(1 -> 2, 2 -> 2))
     .then(isBack("you"))
     .expect(holdsAtRest and noCard("you") and minutesFor("you") == Map(1 -> 2))
+
+  // Mistakes put in on purpose, each on a path that holds above. The check has to
+  // notice.
+
+  run aClockChangeThatClearsAnAnswerIsNoticedTest = cardIsUp
+    .then(mistakeIs(JumpBackClearsAnswer)).then(answersThenJumpsBack)
+    .expect(anAnswerIsNotWhatWasPressed and not(storedPartsDiffer))
+  /// The room takes the line from the one setting and not from the other.
+  run sendingWhatThePictureShowsIsNoticedTest = backToWorkWaits
+    .then(mistakeIs(SendsFromPicture)).then(tellsOnly("you"))
+    .expect(storedPartsDiffer).then(isLost("you")).then(roomTakes("you"))
+    .expect(storedPartsDiffer and aFriendSeesTheNextIntention)
+  run aRoomThatForgetsItsWorkRowsIsNoticedTest = leavesAndForgets
+    .expect(aFiledPomoIsGone)
+  /// The second pomo loses the line it ran with, and so does the friend's view of it.
+  run aLateAnswerThatMovesTheLineIsNoticedTest = oneLineForTwo
+    .then(mistakeIs(LateAnswerMovesLine)).then(answersTheFirst)
+    .expect(allHolds and pomoOf("you", 2).line == 0)
 }

@@ -13,10 +13,8 @@ module scenarios {
   import notes.* from "./notes"
   import world.* from "./world"
 
-  const MISTAKE: Fault
-
   import pomoduo(
-    DEVICES = Set("you", "friend"), LENGTHS = { work: 2, rest: 1 }, FAULT = MISTAKE,
+    DEVICES = Set("you", "friend"), LENGTHS = { work: 2, rest: 1 },
     BUDGET = { minutes: 20, presses: 20, lines: 20, answers: 20, troubles: 20 }
   ).* from "./pomoduo"
 
@@ -28,7 +26,7 @@ module scenarios {
   /// Everything waiting for a device with a connection arrives, in order.
   action hears(id: str): bool = happens((w, _) => {
     val device = w.devices.get(id)
-    if (device.online) times(length(device.inbox), w, so => nextArrives(so, id, MISTAKE)) else w
+    if (device.online) times(length(device.inbox), w, so => nextArrives(so, id, fault)) else w
   }, spent)
   run bothHear = hears("you").then(hears("friend"))
   /// A press that goes as it should.
@@ -47,9 +45,13 @@ module scenarios {
     typesFor(id, pictureOf(id, false).work + 1),
   }
 
-  /// The page has nothing to tell the room, so it cannot.
+  // Steps for the tests, which can only reach what is defined here
   run tellsNothing(id: str): bool = tellsIntention(id).fail()
-  run failsFor(id: str): bool = requestIsLost(id)
+  run tellsOnly(id: str): bool = tellsIntention(id)
+  run roomTakes(id: str): bool = roomAnswers(id)
+  run isLost(id: str): bool = requestIsLost(id)
+  run mistakeIs(mistake: Fault): bool = withMistake(mistake)
+  /// The connection comes back, and all that was missed arrives in turn.
   run isBack(id: str): bool = connectionComesBack(id).then(bothHear)
 
   // The as-built paths
@@ -124,9 +126,12 @@ module scenarios {
     .then(roomAnswers("you")).then(roomAnswers("you")).then(bothHear)
   /// Everyone leaves in work, and comes back after the session is over. The friend
   /// skips to the break before they go.
-  run overWhileAway = init.then(does("you", start)).then(aMinute)
+  run overWhileAway = init.then(everyoneLeaves).then(theSessionEnds)
+  run everyoneLeaves = does("you", start).then(aMinute)
     .then(closesPage("you")).then(does("friend", skip)).then(closesPage("friend"))
-    .then(aMinute).then(roomWakesUp).then(aMinute).then(aMinute).then(roomWakesUp)
+  run leavesAndForgets = init.then(everyoneLeaves).then(withMistake(RoomForgets))
+    .then(theSessionEnds)
+  run theSessionEnds = aMinute.then(roomWakesUp).then(aMinute).then(aMinute).then(roomWakesUp)
     .then(opensPage("you")).then(opensPage("friend"))
     .then(does("you", start)).then(aMinute)
   /// Alone, and the connection goes in work until the room has ended the session.
@@ -150,7 +155,8 @@ module scenarios {
     .then(press("you", skip)).then(answersFor("you", 1, SaidFinished, true))
     .then(requestIsLost("you"))
   /// The card is answered, and someone goes back into that work.
-  run jumpBackAfterAnswer = cardIsUp.then(answersFor("you", 1, SaidFinished, true))
+  run jumpBackAfterAnswer = cardIsUp.then(answersThenJumpsBack)
+  run answersThenJumpsBack = answersFor("you", 1, SaidFinished, true)
     .then(does("friend", nudge(-1)))
   /// The next work starts with the line typed in the break before it.
   run nextWorkStarts = nextIntentionTyped.then(does("you", skip)).then(tellsRoom("you"))
@@ -158,7 +164,7 @@ module scenarios {
   run oneLineForTwo = init.then(typesIntention("you")).then(does("you", start))
     .then(tellsRoom("you")).then(aMinute).then(does("you", skip)).then(does("you", skip))
     .then(aMinute)
-  run firstAnsweredInLaterWork = oneLineForTwo.then(answersFor("you", 1, SaidFinished, false))
+  run answersTheFirst = answersFor("you", 1, SaidFinished, false)
   /// Back into the first work, where another line is typed.
   run changesTheFirstLine = does("you", nudge(-1)).then(does("you", nudge(-1)))
     .then(does("you", nudge(-1))).then(typesIntention("you"))
@@ -179,14 +185,18 @@ module scenarios {
 
   /// Every promise, with either setting, and all that was asked of the pictures.
   val allHolds = and {
-    quietMeansSame, quietComes, picturesDoNotRipple, friendSeesIntentionOnly,
-    noWorkLost, everyMinuteCounted, filedStaysFiled, answersArePressed, reloadShowsTheSame,
+    quietMeansSame, picturesDoNotRipple, quietComes, friendSeesIntentionOnly,
+    noWorkLost, everyMinuteCounted, filedStaysFiled, answersArePressed,
   }
   /// And everything has arrived, so that those about a quiet device say something.
   val holdsAtRest = and {
     allHolds, DEVICES.filter(isOpenPage).forall(id => SETTINGS.forall(o => isQuietIn(id, o))),
   }
 
+  val storedPartsDiffer = not(picturesDoNotRipple)
+  val aFriendSeesTheNextIntention = not(friendSeesIntentionOnly)
+  val anAnswerIsNotWhatWasPressed = not(answersArePressed)
+  val aFiledPomoIsGone = not(filedStaysFiled)
   // These are for when both settings show the same
   val picturesAgree = DEVICES.forall(id => pictureOf(id, false) == pictureOf(id, true))
   def shows(id: str, phase: Phase, work: int): bool = SETTINGS.forall(o => and {

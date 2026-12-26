@@ -56,7 +56,7 @@ module world {
   pure def picture(device: Device, optimistic: bool): Rows = {
     pure val said = readAfter(device.held.rows, device.held.ago)
     if (not(optimistic)) said
-    else settled(device.pending.foldl(said, (rows, made) => changed(rows, made.command)))
+    else rolledOver(device.pending.foldl(said, (rows, made) => changed(rows, made.command)))
   }
 
   pure def isQuiet(device: Device): bool = and {
@@ -90,7 +90,7 @@ module world {
 
   /// The alarm: the phase is over, or the session is.
   pure def roomWakes(world: World, fault: Fault): World = {
-    pure val rows = settled(world.rows)
+    pure val rows = rolledOver(world.rows)
     if (not(isOver(world))) wrote(world, rows)
     else {
       pure val end = ended(rows)

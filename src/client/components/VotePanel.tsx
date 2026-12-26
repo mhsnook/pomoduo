@@ -53,12 +53,12 @@ export function VotePanel({
 					{/* the layout sits inside: a display class on the popover itself would keep it open */}
 					<div className="flex flex-col gap-2">
 						<p>
-							Saying nothing is not a vote. With nobody picking and nothing banked, it is
-							a {defaultKind(here)} break.
+							Saying nothing is not a vote. With nobody picking and nothing kept, it is a{' '}
+							{defaultKind(here)} break.
 						</p>
 						<p>Your pick stays until you change it. Press it again to take it back.</p>
 						<p>
-							A side that loses banks its votes, and they count again next time, so
+							A side that loses keeps its votes, and they count again next time, so
 							everyone gets their way eventually.
 						</p>
 					</div>
@@ -91,7 +91,7 @@ export function VotePanel({
 								)}
 							>
 								{yours ? `${cast[kind]} · yours` : picks(cast[kind])}
-								{bank[kind] > 0 && ` + ${bank[kind]} banked`}
+								{bank[kind] > 0 && ` + ${bank[kind]} kept`}
 							</span>
 						</button>
 					)

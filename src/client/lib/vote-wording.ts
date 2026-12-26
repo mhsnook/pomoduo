@@ -13,5 +13,7 @@ export function standingReason({ total, leader }: Standing, { bank, lastLoser }:
 			? `It’s a tie, and ${leader} lost last time.`
 			: `It’s a tie, so ${leader} goes first.`
 	const score = `${picks(total[leader])} to ${total[otherKind(leader)]}`
-	return bank.dance + bank.yap > 0 ? `${score}, counting the bank.` : `${score}.`
+	return bank[leader] > 0
+		? `${score}, with ${bank[leader]} kept from last time.`
+		: `${score}.`
 }

@@ -35,22 +35,19 @@ describe('the reason under the vote', () => {
 		])
 	})
 
-	it('says when banked votes are in the score, whichever side they are on', () => {
+	it('says how much of the winning score came from the bank', () => {
 		const yapBanked = after(['dance', 'yap'])
 		expect(read(['dance', 'yap'], yapBanked)).toEqual([
 			'yap',
-			'2 picks to 1, counting the bank.',
+			'2 picks to 1, with 1 kept from last time.',
 		])
-		expect(read(['dance', 'dance'], yapBanked)).toEqual([
-			'dance',
-			'2 picks to 1, counting the bank.',
-		])
+		expect(read(['dance', 'dance'], yapBanked)).toEqual(['dance', '2 picks to 1.'])
 	})
 
 	it('lets the bank speak for a room where nobody has picked', () => {
 		expect(read([null, null], after(['dance', 'yap']))).toEqual([
 			'yap',
-			'1 pick to 0, counting the bank.',
+			'1 pick to 0, with 1 kept from last time.',
 		])
 	})
 })

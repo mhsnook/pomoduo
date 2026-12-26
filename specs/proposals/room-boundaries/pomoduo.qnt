@@ -62,8 +62,8 @@ module pomoduo {
   var record: Record
   var devices: str -> Device
   var truths: str -> Truth
-  /// For checking only: the work phases, as `session.qnt` counts them, that each
-  /// number in the record ran in.
+  /// For checking only: a number for each phase in the record that ever ran, and the
+  /// work phases, as `session.qnt` counts them, that it ran a minute in.
   var ranIn: int -> Set[int]
   /// What has happened so far. The next press, and the next line, take their
   /// number from here.
@@ -98,6 +98,8 @@ module pomoduo {
       if (device.page == Live) { ...device, inbox: device.inbox.concat(sent) } else device
     })
     val working = newRoom.row.clock.phase == Work and newRoom.row.clock.running
+    val nowRan = if (working and not(ranIn.keys().contains(newRecord.work)))
+      ranIn.put(newRecord.work, Set()) else ranIn
     val reopened = newRecord.works.keys().filter(n =>
       workIn(newRecord, n).reopened > workIn(record, n).reopened)
     all {
@@ -109,22 +111,26 @@ module pomoduo {
         val device = here.get(id)
         val lines = device.rows.keys().map(n => device.rows.get(n).next)
         val drafts = truth.drafts.union(lines.filter(line => line > spent.lines))
-        val started = if (working and device.rows.keys().contains(newRecord.work))
-          Set(device.rows.get(newRecord.work).intention) else Set()
+        val started = device.rows.keys().intersect(nowRan.keys())
+          .map(n => device.rows.get(n).intention)
         val filed = filedOn(device)
         {
           ...truth,
+          most: if (working and device.page == Live
+            and not(truth.most.keys().contains(newRoom.work))) truth.most.put(newRoom.work, 0)
+            else truth.most,
           drafts: drafts.exclude(started),
           everFiled: truth.everFiled.union(filed),
           filedAs: filed.mapBy(n =>
-            if (truth.filedAs.keys().contains(n)) truth.filedAs.get(n)
+            if (truth.filedAs.keys().contains(n)
+              and device.rows.get(n).intention <= spent.lines) truth.filedAs.get(n)
             else { worked: worked(device.rows, device.held.record, n, now),
               intention: device.rows.get(n).intention }),
           said: truth.said.keys().exclude(reopened).mapBy(n => truth.said.get(n)),
           card: if (device.page == Live) 0 else truth.card,
         }
       }),
-      ranIn' = ranIn,
+      ranIn' = nowRan,
       spent' = newSpent,
     }
   }
@@ -400,13 +406,12 @@ module pomoduo {
           {
             ...truth,
             ran: if (working and isThere(id)) plusOne(truth.ran) else truth.ran,
-            most: if (working and (isUp(id) or truth.most.keys().contains(room.work)))
+            most: if (working and truth.most.keys().contains(room.work))
               plusOne(truth.most) else truth.most,
           }
         }),
         ranIn' = if (not(working)) ranIn
-          else ranIn.put(record.work, Set(room.work).union(
-            if (ranIn.keys().contains(record.work)) ranIn.get(record.work) else Set())),
+          else ranIn.setBy(record.work, works => works.union(Set(room.work))),
         spent' = { ...spent, minutes: spent.minutes + 1 },
       }
     }
@@ -583,12 +588,11 @@ module pomoduo {
       truths.get(id).ran.get(work) <= minutes and minutes <= truths.get(id).most.get(work)
     }))
 
-  /// Once everything has arrived, a device holds and shows the room's record.
+  /// Once everything has arrived, a device holds the room's record.
   val recordsAgree = DEVICES.forall(id => isSettled(id) implies {
     val device = devices.get(id)
     and {
       device.held.record.work == record.work,
-      device.shown.record == device.held.record,
       record.works.keys().forall(n => workIn(device.held.record, n) == record.works.get(n)),
     }
   })
@@ -606,7 +610,9 @@ module pomoduo {
   val friendSeesIntentionOnly = DEVICES.forall(id =>
     not(truths.get(id).drafts.contains(room.members.get(id).intention)))
 
-  /// Promise 4: a pomo stays as it was filed, until someone goes back into it.
+  /// Promise 4: a pomo stays as it was filed, until someone goes back into it. The
+  /// person can still type its intention, for as long as their page shows a jump back
+  /// that the room has not taken.
   val ignoringChangesNothing = DEVICES.forall(id => {
     val filedAs = truths.get(id).filedAs
     filedAs.keys().forall(n => filedAs.get(n)

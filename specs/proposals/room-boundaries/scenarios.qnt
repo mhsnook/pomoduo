@@ -179,6 +179,13 @@ module scenarios {
     .then(press("friend", nudge(-1))).then(roomAnswers("friend"))
     .then(answers("you", 1, SaidFinished)).then(bothHear).then(minutePasses)
 
+  /// Back into work and out again, and the card answered, all before the room has
+  /// answered either press.
+  run answerBeforeTheRoom = cardIsUp
+    .then(press("you", nudge(-1))).then(press("you", skip))
+    .then(answers("you", 1, SaidFinished))
+    .then(roomAnswers("you")).then(roomAnswers("you")).then(bothHear).then(bothHear)
+
   /// The connection is gone for the whole of the second work phase.
   run connectionGoneWholePhase = connectionGoneTwoPhases.then(phaseEnds)
 

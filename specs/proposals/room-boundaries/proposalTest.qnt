@@ -86,6 +86,11 @@ module proposalTest {
     promise3Holds, answerTo("you", 1) == NotAnswered, not(anAnswerIsGuessed),
   })
 
+  /// The jump back comes after the answer, as far as the device can tell.
+  run anAnswerBeforeTheRoomsIsLostTest = answerBeforeTheRoom.expect(and {
+    promise3Holds, answerTo("you", 1) == NotAnswered, cardOf("you") == 1,
+  })
+
   // Prediction, which is as built
 
   /// The clock can go on showing this device's guesses. The ledger reads what the

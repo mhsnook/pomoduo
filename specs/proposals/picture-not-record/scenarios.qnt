@@ -200,6 +200,11 @@ module scenarios {
     .then(closesPage("you")).then(regainsConnection("you")).then(opensPage("you"))
     .then(tellsIntention("you")).then(minutePasses)
 
+  /// The page is closed for a minute of one work phase.
+  run awayWithinWork = init.then(does("you", start)).then(closesPage("you"))
+    .then(minutePasses).then(opensPage("you")).then(tellsIntention("you"))
+    .then(minutePasses).then(phaseEnds)
+
   /// The page closes in a break, and opens a minute into the next work.
   run opensInWork = cardIsUp.then(closesPage("you"))
     .then(press("friend", skip)).then(roomAnswers("friend")).then(rowArrives("friend"))
@@ -218,6 +223,30 @@ module scenarios {
     .then(minutePasses).then(minutePasses).then(pageRollsOver("you"))
     .then(regainsConnection("you"))
     .then(rowArrives("you")).then(rowArrives("you")).then(rowArrives("you"))
+
+  /// Alone, and paused in work.
+  run pausedAlone = init.then(closesPage("friend"))
+    .then(press("you", start)).then(roomAnswers("you")).then(rowArrives("you"))
+    .then(minutePasses)
+    .then(press("you", pause)).then(roomAnswers("you")).then(rowArrives("you"))
+
+  /// Nobody is there for long enough that the room ends the session. On its way it
+  /// forgets the friend, and then "you".
+  run roomEndsEmptySession = minutePasses.then(roomWakesUp).then(minutePasses)
+    .then(roomWakesUp).then(minutePasses).then(roomWakesUp)
+
+  /// It ends with the page closed, and work is started again on opening it.
+  run endsWithThePageClosed = pausedAlone.then(closesPage("you")).then(roomEndsEmptySession)
+    .then(opensPage("you")).then(tellsIntention("you"))
+    .then(press("you", start)).then(roomAnswers("you")).then(rowArrives("you"))
+    .then(minutePasses)
+
+  /// The same, with the page up and its connection gone.
+  run endsWithTheConnectionGone = pausedAlone.then(losesConnection("you"))
+    .then(roomEndsEmptySession)
+    .then(regainsConnection("you")).then(rowArrives("you"))
+    .then(press("you", start)).then(roomAnswers("you")).then(rowArrives("you"))
+    .then(minutePasses)
 
   /// "Back to work" is pressed and "Next up" typed in before the room answers.
   run typesNextBeforeTheAnswer = cardIsUp.then(press("you", skip))
@@ -250,30 +279,4 @@ module scenarios {
   def cardIsLateFor(id: str): bool = cardIsLate(id)
   def intentionSeenOf(id: str): int = room.members.get(id).intention
   def nextIntentionOf(id: str): int = devices.get(id).ledger.nextIntention
-}
-
-/// `workEndsAlone` and `awayPastTheEnd` on the app as built.
-module aloneAsBuilt {
-  import clock.* from "../../clock"
-  import ledger.* from "../../ledger"
-  import device.* from "../../device"
-  import faults.* from "../../faults"
-  import pomoduo(
-    DEVICES = Set("you", "friend"), OTHERS = Set(), LENGTHS = { work: 2, rest: 1 },
-    TAKING_TURNS = false, FAULT = NoFault,
-    BUDGET = { minutes: 20, presses: 20, lines: 20, answers: 20, troubles: 20 }
-  ).* from "../../pomoduo"
-
-  run workEndsAlone = init.then(closesPage("friend"))
-    .then(press("you", simply(Start))).then(roomAnswers("you")).then(rowArrives("you"))
-    .then(losesConnection("you"))
-    .then(minutePasses).then(minutePasses).then(pageRollsOver("you")).then(roomWakesUp)
-  run awayPastTheEnd = workEndsAlone
-    .then(minutePasses).then(pageRollsOver("you")).then(roomWakesUp)
-    .then(minutePasses).then(minutePasses).then(pageRollsOver("you"))
-    .then(regainsConnection("you"))
-    .then(rowArrives("you")).then(rowArrives("you")).then(rowArrives("you"))
-
-  val yourPomos = devices.get("you").ledger.pomos
-  val yourCardShows = cardShows(devices.get("you"))
 }

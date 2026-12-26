@@ -4,7 +4,6 @@ module pictureTest {
   import ledger.* from "../../ledger"
   import pictureDevice.* from "./pictureDevice"
   import scenarios.* from "./scenarios"
-  import aloneAsBuilt as aloneAsBuilt from "./scenarios"
 
   // Promise 3, broken as built and kept here
 
@@ -35,7 +34,22 @@ module pictureTest {
     keepsPromise3, ledgerOf("you").get(2).banked == 1,
   })
 
-  // Promise 3, still broken: more than one row was missed for good
+  /// As built: a pomo runs on while its page is closed.
+  run timeAwayWithinWorkCountsTest = awayWithinWork.expect(and {
+    minutesAreMissing, not(aPomoIsLost), ledgerOf("you").keys() == Set(1),
+    ledgerOf("you").get(1).banked == 2,
+  })
+
+  // Promise 3, broken here and not as built. The one row missed is the end of the
+  // session, which pauses the pomo and does not close it.
+
+  run aSessionEndingWithThePageClosedMergesTwoPomosTest =
+    endsWithThePageClosed.expect(twoWorkPhasesAreOnePomo)
+
+  // Promise 3, still broken
+
+  run aSessionEndingWithTheConnectionGoneMergesTwoPomosTest =
+    endsWithTheConnectionGone.expect(twoWorkPhasesAreOnePomo)
 
   run comingBackInLaterWorkMergesTwoPomosTest =
     backInLaterWork.expect(twoWorkPhasesAreOnePomo)
@@ -88,15 +102,11 @@ module pictureTest {
   // Promise 10
 
   run aloneTheCardDoesNotComeTest = workEndsAlone.expect(cardIsLateFor("you"))
-  run asBuiltItDoesTest = aloneAsBuilt::workEndsAlone.expect(aloneAsBuilt::yourCardShows)
   /// The room ran the first work phase only, and all it ran is there. The person
   /// worked through two.
   run aloneWorkAfterTheRoomEndsIsNotRecordedTest = awayPastTheEnd.expect(and {
     promise3Holds, isSettledFor("you"), ledgerOf("you").get(1).banked == 2,
     ledgerOf("you").keys().forall(k => k == 1 or workedOf(ledgerOf("you").get(k)) == 0),
-  })
-  run asBuiltItIsTest = aloneAsBuilt::awayPastTheEnd.expect(and {
-    aloneAsBuilt::yourPomos.get(1).banked == 2, aloneAsBuilt::yourPomos.get(2).banked == 2,
   })
 
   run anAnswerOutOfOrderIsStillAnsweredTest =

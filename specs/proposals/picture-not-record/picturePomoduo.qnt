@@ -27,8 +27,9 @@ module picturePomoduo {
 
   /// For checking only, about one device: the minutes each work phase ran while
   /// its page was up, connected or not, the lines typed under "Next up" that no
-  /// work has started on, and the pomos ever filed.
-  type Truth = { ran: int -> int, drafts: Set[int], filed: Set[int] }
+  /// work has started on, those the clock has not even gone to work on, running or
+  /// stopped, and the pomos ever filed.
+  type Truth = { ran: int -> int, drafts: Set[int], breakDrafts: Set[int], filed: Set[int] }
 
   var room: Room
   /// How long ago the room wrote its row, which the app has as `stampedAt`.
@@ -77,9 +78,13 @@ module picturePomoduo {
         val working = isWorking(newRoom.row.clock) or isWorking(now.get(id).held.row.clock)
         val typed = if (ledger.nextIntention > spent.lines) Set(ledger.nextIntention) else Set()
         val drafts = truth.drafts.union(typed)
+        val breakDrafts = truth.breakDrafts.union(typed)
+        val inWork = newRoom.row.clock.phase == Work or now.get(id).held.row.clock.phase == Work
         {
           ran: truth.ran,
           drafts: if (working) drafts.exclude(Set(ledger.intention)) else drafts,
+          breakDrafts:
+            if (inWork) breakDrafts.exclude(Set(ledger.intention)) else breakDrafts,
           filed: truth.filed.union(ledger.pomos.keys().filter(k => isClosed(ledger, k))),
         }
       }),
@@ -102,7 +107,7 @@ module picturePomoduo {
       stamped' = 0,
       devices' = DEVICES.mapBy(id => { ...joins(newDevice(LENGTHS, false),
         { row: start.row, age: 0, work: start.work }, votesIn(start.members)), owes: false }),
-      truths' = DEVICES.mapBy(_ => { ran: Map(), drafts: Set(), filed: Set() }),
+      truths' = DEVICES.mapBy(_ => { ran: Map(), drafts: Set(), breakDrafts: Set(), filed: Set() }),
       spent' = { minutes: 0, presses: 0, lines: 0, answers: 0, troubles: 0 },
       mistake' = made,
     }
@@ -567,6 +572,11 @@ module picturePomoduo {
   /// Answers have no way there at all: no request in this model carries one.
   val friendSeesIntentionOnly = DEVICES.forall(id =>
     not(truths.get(id).drafts.contains(room.members.get(id).intention)))
+
+  /// The part of promise 1 that is left: nor one typed in a break that the room has not
+  /// turned to work, running or stopped.
+  val friendSeesNothingFromABreak = DEVICES.forall(id =>
+    not(truths.get(id).breakDrafts.contains(room.members.get(id).intention)))
 
   /// Promise 4: a closed pomo stays as it was filed.
   val ignoringChangesNothing = DEVICES.forall(id => {

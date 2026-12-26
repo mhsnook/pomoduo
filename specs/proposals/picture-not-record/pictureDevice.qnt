@@ -28,7 +28,8 @@ module pictureDevice {
     // whether its network works, which is also whether its socket is open
     online: bool,
 
-    // the picture: always `picture(held, pending)`
+    // the picture: worked out by `picture`, and held only so that the device's own
+    // timer is a step
     shown: Clock,
     // presses the room has not answered, oldest first
     pending: List[Press],
@@ -98,7 +99,7 @@ module pictureDevice {
     { ...device, ledger: ledger,
       owes: device.owes or ledger.intention != device.ledger.intention }
 
-  pure def told(device: Device, clock: Clock): Device =
+  pure def ledgerTold(device: Device, clock: Clock): Device =
     { ...device, heard: { phase: clock.phase, running: clock.running } }
 
   /// A row arrives, whoever caused it. This is the one way the ledger hears of the
@@ -109,7 +110,7 @@ module pictureDevice {
     pure val ago = if (mistake == RowTimeIsIgnored) 0 else newer.age
     pure val recorded =
       if (skipsOwn and isOwn) device
-      else told(
+      else ledgerTold(
         withLedger(device, recordedAt(device.ledger, device.held, newer, ago)), newer.row.clock)
     settles({ ...recorded, held: newer }, newer.row.press, votes)
   }
@@ -122,7 +123,7 @@ module pictureDevice {
       ledger: recordedOnJoining(device.ledger, device.held, newer),
       half: newHalf(device.half.micAllowed),
     }
-    told({ ...joined, shown: picture(newer, [], votes) }, newer.row.clock)
+    ledgerTold({ ...joined, shown: picture(newer, [], votes) }, newer.row.clock)
   }
 
   /// The page opens with no way to reach the room. It shows a clock at the top of

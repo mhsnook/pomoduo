@@ -98,8 +98,11 @@ module pomoduo {
       if (device.page == Live) { ...device, inbox: device.inbox.concat(sent) } else device
     })
     val working = newRoom.row.clock.phase == Work and newRoom.row.clock.running
-    val nowRan = if (working and not(ranIn.keys().contains(newRecord.work)))
-      ranIn.put(newRecord.work, Set()) else ranIn
+    // one alarm can start a phase and end the session
+    val nowRan = sent.foldl(ranIn, (ran, one) =>
+      if (one.row.clock.phase == Work and one.row.clock.running
+        and not(ran.keys().contains(one.record.work))) ran.put(one.record.work, Set())
+      else ran)
     val reopened = newRecord.works.keys().filter(n =>
       workIn(newRecord, n).reopened > workIn(record, n).reopened)
     all {

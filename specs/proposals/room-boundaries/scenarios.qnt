@@ -163,7 +163,7 @@ module scenarios {
   /// And then the stopped work is started.
   run stoppedWorkStarts = intoStoppedWork.then(does("you", start)).then(tellsIntention("you"))
 
-  /// The mistake of sending it early, on the two paths that broke promise 1.
+  /// And something goes to the room before it is. This cannot run without a mistake.
   run intoStoppedWorkSent = intoStoppedWork.then(tellsIntention("you"))
 
   /// The card is answered, and a jump back into work is lost.
@@ -185,6 +185,12 @@ module scenarios {
     .then(press("you", nudge(-1))).then(press("you", skip))
     .then(answers("you", 1, SaidFinished))
     .then(roomAnswers("you")).then(roomAnswers("you")).then(bothHear).then(bothHear)
+
+  /// "Back to work" is lost, with a new line typed in the intention box first. Then
+  /// it gets through.
+  run lineTypedInLostWork = nextIntentionTyped
+    .then(press("you", skip)).then(typesIntention("you")).then(requestFails("you"))
+    .then(does("you", skip)).then(tellsIntention("you"))
 
   /// The connection is gone for the whole of the second work phase.
   run connectionGoneWholePhase = connectionGoneTwoPhases.then(phaseEnds)

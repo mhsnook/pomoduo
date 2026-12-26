@@ -1,16 +1,21 @@
 #!/bin/sh
-# Random runs of the proposal with a fixed seed. `pnpm spec` does not run this:
-# `pnpm exec sh specs/proposals/room-boundaries/check-random.sh`
+# Random runs of the proposal, with every kind of trouble in them and a fixed seed.
+# `pnpm spec` does not run this. Each of the two stops at two minutes, and a run
+# stopped early exits with 124:
+#   pnpm exec sh specs/proposals/room-boundaries/check-random.sh
 set -eu
 cd "$(dirname "$0")"
 
-# instance, what can happen, then the properties that must hold
+# instance, samples
 runs() {
-  main=$1 step=$2
-  shift 2
-  echo "$main, $step: $*"
-  timeout 100 quint run instances.qnt --main "$main" --step "$step" --invariants "$@" \
-    --max-steps 60 --max-samples "${SAMPLES:-2000}" --seed "${SEED:-1}" --verbosity "${LOUD:-1}"
+  echo "$1: $2 runs of up to 50 steps"
+  # Without --max-samples, a seed means one run only.
+  timeout 120 quint run instances.qnt --main "$1" --step step --invariants \
+    noWorkLost noWorkTwice noWorkMerged everyMinuteCounted recordsAgree \
+    friendSeesIntentionOnly ignoringChangesNothing filedStaysFiled noAnswerGuessed \
+    cardNeedsNoRoom \
+    --max-steps 50 --max-samples "$2" --seed 5 --verbosity 1
 }
 
-runs alone step $PROPS
+runs alone 3000
+runs together 2000

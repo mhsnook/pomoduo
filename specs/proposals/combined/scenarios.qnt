@@ -287,18 +287,103 @@ module scenarios {
   run lineWithNoConnection = init.then(does("you", start)).then(losesConnection("you"))
     .then(typesIntention("you")).then(minutePasses).then(regainsConnection("you"))
 
+  /// Everyone leaves in work, and comes back after the session is over. The friend
+  /// skips to the break before they go. Then a new session starts. From
+  /// `room-boundaries`.
+  run overWhileAway = init.then(does("you", start)).then(minutePasses)
+    .then(closesPage("you"))
+    .then(press("friend", skip)).then(roomAnswers("friend")).then(rowArrives("friend"))
+    .then(closesPage("friend"))
+    .then(minutePasses).then(roomWakesUp).then(minutePasses).then(roomWakesUp)
+    .then(minutePasses).then(roomWakesUp)
+    .then(opensPage("you")).then(opensPage("friend"))
+    .then(tellsIntention("you")).then(tellsIntention("friend"))
+    .then(does("you", start)).then(minutePasses)
+
+  /// Work runs out with "you" alone in the room and no connection. This and the next
+  /// are from `picture-not-record`.
+  run workEndsAlone = workEndsAloneWith(NoFault)
+  run workEndsAloneWith(made: Fault): bool = initWith(made).then(closesPage("friend"))
+    .then(press("you", start)).then(roomAnswers("you")).then(rowArrives("you"))
+    .then(losesConnection("you"))
+    .then(minutePasses).then(minutePasses).then(pageRollsOver("you")).then(roomWakesUp)
+
+  /// The connection stays away until the room has ended the empty session, and
+  /// through a work phase after that.
+  run awayPastTheEnd = workEndsAlone.then(worksOnAlone).then(isBackAfterTheEnd)
+  run worksOnAlone = minutePasses.then(pageRollsOver("you")).then(roomWakesUp)
+    .then(minutePasses).then(minutePasses).then(pageRollsOver("you"))
+  run isBackAfterTheEnd = regainsConnection("you")
+    .then(rowArrives("you")).then(rowArrives("you")).then(rowArrives("you"))
+  /// And through one more.
+  run awayFarPastTheEnd(made: Fault): bool = workEndsAloneWith(made).then(worksOnAlone)
+    .then(minutePasses).then(pageRollsOver("you"))
+    .then(minutePasses).then(minutePasses).then(pageRollsOver("you"))
+    .then(isBackAfterTheEnd)
+  /// And a new session starts.
+  run startsAlone = press("you", start).then(roomAnswers("you")).then(rowArrives("you"))
+    .then(minutePasses)
+
+  /// The connection goes a minute into work, work runs out, and it comes back a minute
+  /// later. From `room-only`, with your own page rolling over.
+  run connectionBackAfterTheEnd = init.then(does("you", start)).then(minutePasses)
+    .then(losesConnection("you")).then(minutePasses).then(phaseEndsUnheard)
+    .then(minutePasses).then(regainsConnection("you")).then(rowArrives("you"))
+
+  /// The page closes in the first work phase and opens in the third.
+  run backTwoWorksLater(made: Fault): bool = initWith(made).then(does("you", start))
+    .then(minutePasses).then(closesPage("you"))
+    .then(friendDoes(skip)).then(friendDoes(skip)).then(minutePasses)
+    .then(friendDoes(skip)).then(friendDoes(skip))
+    .then(opensPage("you")).then(tellsIntention("you")).then(minutePasses)
+  /// And in the second.
+  run backOneWorkLater(made: Fault): bool = initWith(made).then(does("you", start))
+    .then(minutePasses).then(closesPage("you"))
+    .then(friendDoes(skip)).then(friendDoes(skip)).then(minutePasses)
+    .then(opensPage("you")).then(tellsIntention("you"))
+  run friendDoes(command: Command): bool =
+    press("friend", command).then(roomAnswers("friend")).then(rowArrives("friend"))
+
+  /// The page opens a minute into a work phase that you were not there for.
+  run opensInWork = cardIsUp.then(closesPage("you")).then(friendDoes(skip))
+    .then(minutePasses).then(opensPage("you")).then(tellsIntention("you"))
+    .then(minutePasses)
+
+  /// The page is closed for a minute of one work phase, and is back before its end.
+  run awayWithinWork = init.then(does("you", start)).then(closesPage("you"))
+    .then(minutePasses).then(opensPage("you")).then(tellsIntention("you"))
+    .then(minutePasses).then(phaseEnds)
+
+  /// The connection goes in the break, which the friend pauses. Your page goes on
+  /// through a work phase that the room never ran, and is then back.
+  run workTheRoomNeverRan = cardIsUp.then(losesConnection("you"))
+    .then(friendDoes(pause)).then(minutePasses).then(pageRollsOver("you"))
+    .then(minutePasses).then(roomWakesUp).then(minutePasses).then(pageRollsOver("you"))
+    .then(regainsConnection("you")).then(rowArrives("you"))
+  /// And then the room gets to that work phase.
+  run theRoomRunsIt = does("friend", skip).then(minutePasses)
+
+  /// The connection goes a minute into work, the friend skips to the break, and your
+  /// page goes on to the end of the work.
+  run skippedWithoutYou = init.then(does("you", start)).then(minutePasses)
+    .then(losesConnection("you")).then(friendDoes(skip)).then(minutePasses)
+    .then(pageRollsOver("you")).then(pageRollsOver("friend")).then(roomWakesUp)
+    .then(rowArrives("friend"))
+    .then(regainsConnection("you")).then(rowArrives("you")).then(rowArrives("you"))
+
   // What a run comes to, for the tests to expect.
 
   /// Two of these say nothing until everything has arrived and no phase is due to
   /// end, so that is asked for too.
   val promise3Holds = and {
     DEVICES.forall(isSettled),
-    noWorkLost, noWorkTwice, noWorkMerged, onePomoOpen, everyMinuteCounted, ledgerFitsClock,
+    noWorkLost, noWorkTwice, noWorkMerged, onePomoOpen, everyMinuteCounted, timeIsRight, ledgerFitsClock,
   }
   val aPomoIsLost = not(noWorkLost)
   val aPomoIsThereTwice = not(noWorkTwice)
   val twoWorkPhasesAreOnePomo = not(noWorkMerged)
   val minutesAreMissing = not(everyMinuteCounted)
+  val theTimeIsWrong = not(timeIsRight)
   val theLedgerIsBehindTheClock = not(ledgerFitsClock)
   val aFriendSeesTheNextIntention = not(friendSeesIntentionOnly)
   val aFriendSeesALineAhead = not(friendSeesNothingAhead)
@@ -319,6 +404,9 @@ module scenarios {
   /// The pomo the card on the page asks about, or 0 with no card.
   def cardOf(id: str): int =
     if (cardShows(devices.get(id))) askedPomo(devices.get(id).ledger) else 0
+  def minutesOn(id: str, pomo: int): int = workedOf(ledgerOf(id).get(pomo))
+  /// The minutes the room has for each work phase.
+  val minutesOf = minutes
   def nextUpOf(id: str): int = upcoming(devices.get(id).ledger)
   def ledgerOf(id: str): int -> Pomo = devices.get(id).ledger.pomos
   def nextIntentionOf(id: str): int = devices.get(id).ledger.nextIntention

@@ -1,30 +1,30 @@
 /// The ledger on one device, keyed by work number.
 ///
-/// Nothing here is told what changed. `reconciled` is given the clock and the
-/// work number a device now shows, and makes the ledger right for them. Doing it
-/// again changes nothing.
+/// Nothing here is told what changed. `reconciled` is given the clock a device now
+/// shows with the number of its work phase, and how long each has run by the room's own
+/// last row. It makes the ledger right for them. Doing it again changes nothing.
 ///
 /// Lines are numbers and 0 is an empty line, as in the as-built ledger, and the
 /// same things are left out.
 module ledger {
   import clock.* from "../../clock"
+  import work.* from "./work"
 
   type Finished = NotAnswered | SaidFinished | SaidStillGoing
 
   type Pomo = {
     open: bool,
-    // the time banked before it last started running
-    banked: int,
-    // whether it is running, and for how long since it last started
-    going: bool,
-    since: int,
-    // how long ago it opened, while it is open
-    age: int,
+    // how long its work phase had run when this person was first here for it, and
+    // how long the room says it has run by now
+    from: int,
+    ran: int,
+    // the minutes this page itself ran it for
+    own: int,
     intention: int,
     finished: Finished,
-    // For checking only: what it had when it was filed, and the work phases it
+    // For checking only: the intention it was filed with, and the work phases it
     // ran in.
-    filed: { worked: int, intention: int },
+    filed: int,
     phases: Set[int],
   }
 
@@ -43,10 +43,6 @@ module ledger {
     pressed: int -> Finished,
   }
 
-  /// Whether the device has been watching, or is catching up with a clock that
-  /// stopped, if it is stopped, so long ago.
-  type Seen = AsItHappens | CatchingUp(int)
-
   pure val emptyLedger: Ledger = 
     { pomos: Map(), at: 1, intention: 0, nextIntention: 0,
       typedIn: 0, pressed: Map() }
@@ -54,30 +50,10 @@ module ledger {
   /// A pomo under a minute is dropped when work ends.
   pure val MIN_POMO = 1
 
-  pure def workedOf(pomo: Pomo): int = pomo.banked + (if (pomo.going) pomo.since else 0)
-
-  pure def newPomo(intention: int): Pomo = {
-    open: true, banked: 0, going: true, since: 0, age: 0, intention: intention,
-    finished: NotAnswered,
-    filed: { worked: 0, intention: 0 }, phases: Set(),
-  }
-
-  pure def resumed(pomo: Pomo): Pomo =
-    if (pomo.going) pomo else { ...pomo, going: true, since: 0 }
-
-  /// Stops the pomo as of `ago` ticks ago.
-  pure def pausedAt(pomo: Pomo, ago: int): Pomo =
-    if (not(pomo.going)) pomo
-    else {
-      pure val ran = if (pomo.since > ago) pomo.since - ago else 0
-      { ...pomo, banked: pomo.banked + ran, going: false, since: 0 }
-    }
-
-  pure def closedAt(pomo: Pomo, ago: int): Pomo = {
-    pure val stopped = pausedAt(pomo, ago)
-    { ...stopped, open: false, age: 0,
-      filed: { worked: stopped.banked, intention: stopped.intention } }
-  }
+  /// The longer of the room's time and the page's own, so that a page which worked on
+  /// alone keeps what it ran.
+  pure def workedOf(pomo: Pomo): int =
+    if (pomo.ran - pomo.from > pomo.own) pomo.ran - pomo.from else pomo.own
 
   pure def openIds(ledger: Ledger): Set[int] =
     ledger.pomos.keys().filter(id => ledger.pomos.get(id).open)
@@ -92,18 +68,20 @@ module ledger {
   pure def without(ledger: Ledger, id: int): Ledger =
     { ...ledger, pomos: ledger.pomos.keys().exclude(Set(id)).mapBy(k => ledger.pomos.get(k)) }
 
-  /// Files every open pomo but this one, and drops one under a minute with no answer. A device
-  /// catching up closes it at the earlier of now and its full length.
-  pure def closedBut(ledger: Ledger, keep: int, lengths: Lengths, seen: Seen): Ledger =
-    openIds(ledger).exclude(Set(keep)).fold(ledger, (rest, id) => {
-      pure val pomo = rest.pomos.get(id)
-      pure val over = match seen {
-        | AsItHappens => 0
-        | CatchingUp(_) => if (pomo.age > lengths.work) pomo.age - lengths.work else 0
-      }
-      pure val closed = closedAt(pomo, over)
-      if (closed.banked >= MIN_POMO or closed.finished != NotAnswered) withPomo(rest, id, closed) else without(rest, id)
+  /// Every pomo has the time its work phase ran, where the room says. All but this
+  /// one are filed, and one under a minute with no answer is dropped.
+  pure def filedBut(ledger: Ledger, keep: int, ran: int -> int): Ledger = {
+    pure val pomos = ledger.pomos.keys().mapBy(id => {
+      pure val had = ledger.pomos.get(id)
+      pure val pomo = if (ran.keys().contains(id)) { ...had, ran: ran.get(id) } else had
+      if (id == keep or not(pomo.open)) pomo
+      else { ...pomo, open: false, filed: pomo.intention }
     })
+    { ...ledger, pomos: pomos.keys().filter(id => {
+        pure val pomo = pomos.get(id)
+        pomo.open or workedOf(pomo) >= MIN_POMO or pomo.finished != NotAnswered
+      }).mapBy(id => pomos.get(id)) }
+  }
 
   /// The clock is before the work phase the intention is for. The intention is the
   /// last one work started on. The line it had is on that work phase's pomo, and if
@@ -137,27 +115,25 @@ module ledger {
     if (has(ledger, work)) { ...ledger, at: work, intention: ledger.pomos.get(work).intention }
     else { ...ledger, at: work, intention: upcoming(ledger), nextIntention: 0 }
 
-  /// Work is on, or was and is stopped. Its pomo opens, or opens again with the
-  /// answers it had.
-  pure def takenUp(ledger: Ledger, work: int, running: bool, seen: Seen): Ledger = {
-    pure val stopped = match seen { | AsItHappens => 0 | CatchingUp(ago) => ago }
-    if (has(ledger, work)) {
-      pure val pomo = { ...ledger.pomos.get(work), open: true }
-      withPomo(ledger, work, if (running) resumed(pomo) else pausedAt(pomo, stopped))
-    }
-    else if (running) withPomo(ledger, work, newPomo(ledger.intention))
-    else ledger
-  }
-
-  /// The whole of it: the ledger for this clock in this work phase, or in the
-  /// break after it.
-  pure def reconciled(ledger: Ledger, clock: Clock, work: int, seen: Seen): Ledger = {
-    pure val inWork = clock.phase == Work
-    pure val closed = closedBut(ledger, if (inWork) work else 0, clock.lengths, seen)
-    pure val placed = if (work < closed.at) putBack(closed, work) else closed
+  /// The whole of it: the ledger for this clock. The pomo of the work phase it is in
+  /// opens, or opens again with the answers it had. `from` is how long that phase had
+  /// run when this person was first here for it.
+  pure def reconciled(ledger: Ledger, place: Place, ran: int -> int, from: int): Ledger = {
+    pure val work = place.work
+    pure val inWork = place.clock.phase == Work
+    pure val filed = filedBut(ledger, if (inWork) work else 0, ran)
+    pure val placed =
+      if (work < filed.at) putBack(filed, work)
+      else if (inWork and work > filed.at) movedOn(filed, work)
+      else filed
     if (not(inWork)) placed
-    else takenUp(if (work > placed.at) movedOn(placed, work) else placed,
-      work, clock.running, seen)
+    else if (has(placed, work))
+      withPomo(placed, work, { ...placed.pomos.get(work), open: true })
+    else if (place.clock.running) withPomo(placed, work, {
+      open: true, from: from, ran: minutesIn(ran, work), own: 0,
+      intention: placed.intention, finished: NotAnswered, filed: 0, phases: Set(),
+    })
+    else placed
   }
 
   /// "Did you finish?" answered on any closed pomo. Nothing else changes an answer.
@@ -181,13 +157,10 @@ module ledger {
     }),
   }
 
-  /// A minute passes, by the device's own time. It passes with the page closed too.
-  pure def ledgerAged(ledger: Ledger): Ledger = {
-    ...ledger,
-    pomos: ledger.pomos.keys().mapBy(id => {
-      pure val pomo = ledger.pomos.get(id)
-      if (not(pomo.open)) pomo
-      else { ...pomo, age: pomo.age + 1, since: if (pomo.going) pomo.since + 1 else 0 }
-    }),
-  }
+  /// The page runs its clock for a minute.
+  pure def ranAMinute(ledger: Ledger): Ledger =
+    openIds(ledger).fold(ledger, (so, id) => {
+      pure val pomo = so.pomos.get(id)
+      withPomo(so, id, { ...pomo, own: pomo.own + 1 })
+    })
 }

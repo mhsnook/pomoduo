@@ -11,7 +11,7 @@ module combinedTest {
 
   run aFailedSkipKeepsThePomoTest = lostSkipEarly.expect(promise3Holds)
   run aFailedSkipReopensThePomoTest = lostSkipLater.expect(and {
-    promise3Holds, ledgerOf("you").keys() == Set(1), ledgerOf("you").get(1).banked == 2,
+    promise3Holds, ledgerOf("you").keys() == Set(1), minutesOn("you", 1) == 2,
   })
   run aFailedJumpOutOfWorkReopensThePomoTest = lostJumpOutOfWork.expect(promise3Holds)
   run skippingTogetherOpensTheNextPomoOnBothTest = bothSkip.expect(and {
@@ -26,14 +26,12 @@ module combinedTest {
   // Promise 3, broken as built some other way
 
   run oneMoreMinuteReopensThePomoTest = oneMoreMinute.then(phaseEnds).expect(and {
-    promise3Holds, ledgerOf("you").keys() == Set(1), workedOf(ledgerOf("you").get(1)) == 3,
+    promise3Holds, ledgerOf("you").keys() == Set(1), minutesOn("you", 1) == 3,
   })
   run jumpBackAfterAReloadReopensThePomoTest = jumpBackAfterReload.then(phaseEnds).expect(promise3Holds)
   run jumpBackWhileAwayReopensThePomoTest = jumpBackWhileAway.then(phaseEnds).expect(promise3Holds)
-  /// Two pomos, as there should be. The first has the minute the page was closed.
-  run comingBackInLaterWorkCountsTheTimeAwayTest = backInLaterWork.then(phaseEnds).expect(and {
-    not(aPomoIsLost), not(aPomoIsThereTwice), not(twoWorkPhasesAreOnePomo),
-    ledgerOf("you").get(1).banked == 2, minutesAreMissing,
+  run comingBackInLaterWorkKeepsTwoPomosTest = backInLaterWork.then(phaseEnds).expect(and {
+    promise3Holds, minutesOn("you", 1) == 1, minutesOn("you", 2) == 1,
   })
   run reloadingAfterStartOverKeepsThePomoTest = reloadAfterReset.expect(promise3Holds)
   run aLostConnectionKeepsOnePomoEachTest = connectionGoneTwoPhases.then(phaseEnds).expect(and {
@@ -96,7 +94,7 @@ module combinedTest {
 
   run ignoringTheCardChangesNothingTest = cardIgnored.expect(and {
     promise3Holds, ledgerOf("you").get(1).finished == NotAnswered,
-    ledgerOf("you").get(1).banked == 1,
+    minutesOn("you", 1) == 1,
   })
   run anAnswerCanComeLaterTest = cardAnsweredLater.expect(and {
     ledgerOf("you").get(1).finished == SaidFinished, not(anAnswerIsGuessed),
@@ -105,7 +103,7 @@ module combinedTest {
     ledgerOf("you").get(1).finished == SaidFinished, nextIntentionOf("you") != 0,
   })
   run aJumpBackReopensThePomoTest = jumpBackAndOn.expect(and {
-    promise3Holds, ledgerOf("you").keys() == Set(1), ledgerOf("you").get(1).banked == 2,
+    promise3Holds, ledgerOf("you").keys() == Set(1), minutesOn("you", 1) == 2,
   })
   run aFiledPomoKeepsItsIntentionTest = newIntentionInNextWork.expect(not(aFiledPomoIsChanged))
   run theNextIntentionStaysHereTest =
@@ -145,7 +143,7 @@ module combinedTest {
   /// After a jump back and forward the card shows the answer, still "Finished", and
   /// nothing is under "Next up".
   run theCardShowsTheAnswerAfterAJumpBackTest = answeredThenBackAndOn.expect(and {
-    promise3Holds, answersStand, cardOf("you") == 1, ledgerOf("you").get(1).banked == 2,
+    promise3Holds, answersStand, cardOf("you") == 1, minutesOn("you", 1) == 2,
     ledgerOf("you").get(1).finished == SaidFinished, nextUpOf("you") == 0,
   })
 
@@ -155,16 +153,54 @@ module combinedTest {
     not(theCardIsGone), cardOf("you") == 1, not(theLedgerIsBehindTheClock),
   })
   run theCardComesOnOpeningWithNoConnectionTest = opensInTheBreakWithNoConnection.expect(and {
-    cardOf("you") == 1, ledgerOf("you").get(1).banked == 2, answersStand,
+    cardOf("you") == 1, minutesOn("you", 1) == 2, answersStand,
   })
   run theCardComesAfterAReloadWithNoConnectionTest = workEndsAfterReload.expect(and {
-    cardOf("you") == 1, ledgerOf("you").get(1).banked == 2, answersStand,
+    cardOf("you") == 1, minutesOn("you", 1) == 2, answersStand,
+  })
+
+  // Rule 5: the row says how long each work phase ran
+
+  run aSessionOverWhileAwayHasTheRightTimeTest = overWhileAway.expect(and {
+    promise3Holds, ledgerOf("you").keys() == Set(1, 101), minutesOn("you", 1) == 1,
+  })
+  run aPomoStopsAtItsEndTest = connectionBackAfterTheEnd.expect(and {
+    not(theTimeIsWrong), minutesOn("you", 1) == 2, cardOf("you") == 1,
+  })
+  run anyNumberOfWorkPhasesCanBeMissedTest = backTwoWorksLater(NoFault).expect(and {
+    promise3Holds, ledgerOf("you").keys() == Set(1, 3), minutesOn("you", 1) == 1,
+  })
+  run openingInWorkCountsFromThenTest = opensInWork.then(phaseEnds).expect(and {
+    promise3Holds, minutesOn("you", 2) == 1,
+  })
+  /// As built, and as the docs say: a pomo runs on while its page is closed.
+  run timeAwayWithinWorkCountsTest = awayWithinWork.expect(and {
+    minutesAreMissing, not(theTimeIsWrong), minutesOn("you", 1) == 2,
+  })
+  /// Alone with no connection, past the end of the session. Both work phases are
+  /// there, and the next session's is a pomo of its own.
+  run workAloneWithNoConnectionIsKeptTest = awayPastTheEnd.expect(and {
+    ledgerOf("you").keys() == Set(1, 2), minutesOn("you", 1) == 2, minutesOn("you", 2) == 2,
+  }).then(startsAlone).expect(and {
+    ledgerOf("you").keys() == Set(1, 2, 101), minutesOn("you", 2) == 2, not(theTimeIsWrong),
+  })
+  /// The page ran a work phase alone, and the room comes to it later. They have one
+  /// number and are one pomo, with all the minutes the page ran.
+  run workTheRoomNeverRanIsOnePomoWithItTest = workTheRoomNeverRan
+    .expect(ledgerOf("you").keys() == Set(1, 2) and minutesOn("you", 2) == 2)
+    .then(theRoomRunsIt)
+    .expect(ledgerOf("you").keys() == Set(1, 2) and minutesOn("you", 2) == 3)
+  /// The room ran one minute of it, and the page two.
+  run aPageThatWorkedOnAloneKeepsItsTimeTest = skippedWithoutYou.expect(and {
+    ledgerOf("you").get(1).open == false, minutesOn("you", 1) == 2, minutesOf.get(1) == 1,
   })
 
   // One number is one pomo
 
   run jumpingBackOutAndInAgainIsOnePomoTest =
     backOutAndInAgain.expect(promise3Holds and ledgerOf("you").keys() == Set(1, 2))
+  run throughTheBreakAndBackIsTheSameTwoPomosTest =
+    backThroughTheBreak.expect(promise3Holds and ledgerOf("you").keys() == Set(1, 2))
   run jumpingBackTogetherLaterIsOnePomoTest =
     bothJumpBackLater.expect(promise3Holds and ledgerOf("you").keys() == Set(1, 2))
 
@@ -179,4 +215,18 @@ module combinedTest {
     intoStoppedWorkTold(IntentionIsSentAtOnce).expect(aFriendSeesALineAhead)
   run intentionIsSentAtOnceOnReconnectTest = backAheadOfTheRoomWith(IntentionIsSentAtOnce)
     .then(tells("you")).expect(aFriendSeesALineAhead)
+
+  // Less than rule 5, and why it is not enough
+
+  run timeOfThisWorkTest =
+    backOneWorkLater(WrongNumbering(TimeOfThisWork)).expect(theTimeIsWrong)
+  /// Enough but for a page that was closed for two work phases or more.
+  run timeOfTheLastTooTest =
+    backOneWorkLater(WrongNumbering(TimeOfTheLastToo)).expect(not(theTimeIsWrong))
+    .then(backTwoWorksLater(WrongNumbering(TimeOfTheLastToo)).expect(theTimeIsWrong))
+  /// The next session's first pomo has the number of one worked alone.
+  run endAddsOneTest = awayFarPastTheEnd(WrongNumbering(EndAddsOne)).then(startsAlone)
+    .expect(ledgerOf("you").keys() == Set(1, 2, 3))
+    .then(awayFarPastTheEnd(NoFault).then(startsAlone)
+      .expect(ledgerOf("you").keys() == Set(1, 2, 3, 101)))
 }

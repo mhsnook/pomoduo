@@ -31,14 +31,17 @@ module pomoduo {
   /// work has started on, and the pomos ever filed. `waiting` has those lines too,
   /// each with the number of the break it was typed in, until the room has been in
   /// a later work phase, whether or not the page has heard of it.
-  type Truth =
-    { ran: int -> int, drafts: Set[int], waiting: int -> int, filed: Set[int] }
+  /// `lasted` is the minutes the room's clock ran in each work phase, and `alone` those
+  /// that this page's own clock did with no connection.
+  type Truth = { ran: int -> int, lasted: int -> int, alone: int -> int, drafts: Set[int], waiting: int -> int,
+    filed: Set[int] }
 
   /// The mistake put in at the start of a run, for the tests. None is the proposal.
   var mistake: Fault
   var room: Room
-  /// The number on the room's clock row.
+  /// The number on the room's clock row, and how long each work phase has run.
   var number: int
+  var minutes: int -> int
   var devices: str -> Device
   var truths: str -> Truth
   /// What has happened so far. The next press, and the next line, take their
@@ -50,7 +53,7 @@ module pomoduo {
   /// Every step ends here. `rows` are the clock rows the room wrote, which go out
   /// to every page that has joined, and wait for one that has lost its socket.
   action moves(newRoom: Room, newDevices: str -> Device, rows: List[Row], newSpent: Budget): bool = {
-    val sent = numbered({ clock: room.row.clock, work: number }, rows, numberingOf(mistake))
+    val sent = numbered({ clock: room.row.clock, work: number }, minutes, rows, numberingOf(mistake))
     val now = DEVICES.mapBy(id => {
       val device = spoiled(devices.get(id), newDevices.get(id), mistake)
       if (device.page == Live) { ...device, inbox: device.inbox.concat(sent) } else device
@@ -60,6 +63,7 @@ module pomoduo {
       mistake' = mistake,
       room' = newRoom,
       number' = if (sent == []) number else sent[sent.length() - 1].work,
+      minutes' = if (sent == []) minutes else sent[sent.length() - 1].ran,
       devices' = now,
       truths' = DEVICES.mapBy(id => {
         val truth = truths.get(id)
@@ -70,10 +74,13 @@ module pomoduo {
         val reached = if (sent == []) number else sent[sent.length() - 1].work
         {
           ran: truth.ran,
+          lasted: truth.lasted,
+          alone: truth.alone,
           waiting: waiting.keys().filter(line => not(working and waiting.get(line) < reached))
             .mapBy(line => waiting.get(line)),
           drafts: if (working) drafts.exclude(Set(ledger.intention)) else drafts,
-          filed: truth.filed.union(ledger.pomos.keys().filter(k => isClosed(ledger, k))),
+          filed: if (now.get(id).inbox != []) truth.filed
+            else truth.filed.union(ledger.pomos.keys().filter(k => isClosed(ledger, k))),
         }
       }),
       spent' = newSpent,
@@ -92,9 +99,11 @@ module pomoduo {
       mistake' = made,
       room' = start,
       number' = 1,
+      minutes' = Map(1 -> 0),
       devices' = DEVICES.mapBy(id =>
-        { ...joins(newDevice(LENGTHS, false), { row: start.row, work: 1 }), owes: false }),
-      truths' = DEVICES.mapBy(_ => { ran: Map(), drafts: Set(), waiting: Map(), filed: Set() }),
+        { ...joins(newDevice(LENGTHS, false), { row: start.row, work: 1, ran: Map(1 -> 0) }),
+          owes: false }),
+      truths' = DEVICES.mapBy(_ => { ran: Map(), lasted: Map(), alone: Map(), drafts: Set(), waiting: Map(), filed: Set() }),
       spent' = { minutes: 0, presses: 0, lines: 0, answers: 0, troubles: 0 },
     }
   }
@@ -121,7 +130,7 @@ module pomoduo {
       device.page == Live,
       takes(device.shown, command),
       spent.presses < BUDGET.presses,
-      deviceMoves(id, presses(device, command, spent.presses + 1, votes, mistake),
+      deviceMoves(id, presses(device, command, spent.presses + 1, votes),
         { ...spent, presses: spent.presses + 1 }),
     }
   }
@@ -246,7 +255,7 @@ module pomoduo {
   action pageRollsOver(id: str): bool = all {
     devices.get(id).page != Shut,
     isDue(devices.get(id).shown),
-    deviceMoves(id, rollsOver(devices.get(id), votes, mistake), spent),
+    deviceMoves(id, rollsOver(devices.get(id), votes), spent),
   }
 
   action roomWakesUp = all {
@@ -338,21 +347,27 @@ module pomoduo {
         mistake' = mistake,
         room' = roomAged(room),
         number' = number,
+        minutes' = minutesAged(room.row.clock, number, minutes),
         devices' = DEVICES.mapBy(id => {
           val device = deviceAged(devices.get(id))
           val ledger = device.ledger
-          if (not(working and isUp(id))) device
+          if (not(working and isUp(id) and device.shown.running)) device
           else { ...device, ledger: { ...ledger, pomos: ledger.pomos.keys().mapBy(k => {
             val pomo = ledger.pomos.get(k)
-            if (pomo.open and pomo.going) { ...pomo, phases: pomo.phases.union(Set(number)) }
-            else pomo
+            if (pomo.open) { ...pomo, phases: pomo.phases.union(Set(number)) } else pomo
           }) } }
         }),
         truths' = DEVICES.mapBy(id => {
           val truth = truths.get(id)
-          if (not(working and isThere(id))) truth
-          else { ...truth, ran: truth.ran.put(number,
-            1 + (if (truth.ran.keys().contains(number)) truth.ran.get(number) else 0)) }
+          val device = devices.get(id)
+          {
+            ...truth,
+            lasted: minutesAged(room.row.clock, number, truth.lasted),
+            ran: if (isThere(id)) minutesAged(room.row.clock, number, truth.ran)
+              else truth.ran,
+            alone: if (isUp(id) and not(isThere(id)))
+              minutesAged(device.shown, device.work, truth.alone) else truth.alone,
+          }
         }),
         spent' = { ...spent, minutes: spent.minutes + 1 },
       }
@@ -376,7 +391,7 @@ module pomoduo {
     all {
       device.page == Shut,
       moves(if (device.online) roomOpens(room, id) else room,
-        devices.put(id, if (device.online) joins(device, { row: room.row, work: number })
+        devices.put(id, if (device.online) joins(device, { row: room.row, work: number, ran: minutes })
           else waits(device, votes, mistake)), [], spent),
     }
   }
@@ -532,18 +547,29 @@ module pomoduo {
         == truths.get(id).ran.get(work))
   })
 
+  /// The same with time away, when a page can be closed or behind: a pomo has every
+  /// minute this device was there for, and no more than the work phase ran, with what
+  /// the page ran alone.
+  val timeIsRight = DEVICES.forall(id => {
+    val pomos = devices.get(id).ledger.pomos
+    val truth = truths.get(id)
+    isSettled(id) implies and {
+      truth.ran.keys().forall(work =>
+        has(devices.get(id).ledger, work) and workedOf(pomos.get(work)) >= truth.ran.get(work)),
+      pomos.keys().forall(work => workedOf(pomos.get(work))
+        <= minutesIn(truth.lasted, work) + minutesIn(truth.alone, work)),
+    }
+  })
+
   /// In place of `pageHearsEveryChange`: the ledger is right for the clock the page
   /// shows, however it came to show it. Reconciling it again changes nothing.
   val ledgerFitsClock = DEVICES.forall(id => {
     val device = devices.get(id)
     device.page != Shut implies and {
-      device.ledger
-        == reconciled(device.ledger, device.shown, device.work, AsItHappens),
+      device.ledger == ledgerFor(device, placeShown(device)),
       device.shown.phase == Break implies openIds(device.ledger) == Set(),
-      (device.shown.phase == Work and device.shown.running) implies and {
+      (device.shown.phase == Work and device.shown.running) implies
         openIds(device.ledger) == Set(device.work),
-        device.ledger.pomos.get(device.work).going,
-      },
     }
   })
 
@@ -573,14 +599,17 @@ module pomoduo {
     friendSeesIntentionOnly
       or not(truths.get(id).waiting.keys().contains(room.members.get(id).intention)))
 
-  /// Promise 4: a closed pomo stays as it was filed.
+  /// Promise 4: a closed pomo keeps the intention it was filed with. Its time is the
+  /// work phase's, which `timeIsRight` checks.
   val ignoringChangesNothing = DEVICES.forall(id => {
     val pomos = devices.get(id).ledger.pomos
     pomos.keys().filter(k => not(pomos.get(k).open)).forall(k =>
-      pomos.get(k).filed == { worked: pomos.get(k).banked, intention: pomos.get(k).intention })
+      pomos.get(k).filed == pomos.get(k).intention)
   })
 
-  /// Promise 4: a pomo once filed is never dropped. Nobody deletes one here.
+  /// Promise 4: a pomo once filed is never dropped. Nobody deletes one here. While
+  /// missed rows are still arriving a pomo can show that the next row takes away, and
+  /// those are not counted as filed.
   val filedStaysFiled = DEVICES.forall(id =>
     truths.get(id).filed.subseteq(devices.get(id).ledger.pomos.keys()))
 
@@ -594,8 +623,8 @@ module pomoduo {
   /// Promise 4: and one that was given is there until the person takes it back.
   val noAnswerTaken = DEVICES.forall(id => {
     val ledger = devices.get(id).ledger
-    ledger.pressed.keys().forall(k =>
-      has(ledger, k) and ledger.pomos.get(k).finished == pressedOn(ledger, k))
+    ledger.pressed.keys().forall(k => pressedOn(ledger, k)
+      == (if (has(ledger, k)) ledger.pomos.get(k).finished else NotAnswered))
   })
 
   /// Promise 6: a page that cannot reach the room still shows a card it has.

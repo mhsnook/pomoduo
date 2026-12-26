@@ -46,6 +46,8 @@ module device {
     shown: Clock,
     // the number of the work phase it shows, or shows the break after
     work: int,
+    // the work phase the clock was in when the page opened, and how long it had run
+    opened: { work: int, ran: int },
     // the room's last row, saved with the ledger
     held: NumberedRow,
     pending: Set[int],
@@ -66,7 +68,8 @@ module device {
 
   pure def newDevice(lengths: Lengths, micAllowed: bool): Device = {
     page: Shut, online: true, shown: freshClock(lengths), work: 1,
-    held: { row: firstRow(lengths), work: 1 },
+    opened: { work: 1, ran: 0 },
+    held: { row: firstRow(lengths), work: 1, ran: Map(1 -> 0) },
     pending: Set(), own: Set(), requests: [], nothings: Set(), inbox: [], told: 0, owes: false,
     ledger: emptyLedger, half: newHalf(micAllowed),
   }
@@ -86,29 +89,36 @@ module device {
     else device.told
   }
 
+  pure def placeShown(device: Device): Place = { clock: device.shown, work: device.work }
+
+  /// The clock is what the page shows, predictions and all. The time is by the room's
+  /// own last row, and never a prediction.
+  pure def ledgerFor(device: Device, place: Place): Ledger =
+    reconciled(device.ledger, place, device.held.ran,
+      if (device.opened.work == place.work) device.opened.ran else 0)
+
   /// The clock shows this, whatever it showed before and whoever changed it.
   pure def shows(device: Device, place: Place): Device = {
     ...device, shown: place.clock, work: place.work,
     half: followed(device.half, device.shown, place.clock),
-    ledger: reconciled(device.ledger, place.clock, place.work, AsItHappens),
+    ledger: ledgerFor(device, place),
   }
 
+  /// The page opens on this clock, with this row.
+  pure def opensOn(device: Device, place: Place, held: NumberedRow): Device =
+    shows({ ...device, shown: place.clock, held: held,
+      opened: { work: held.work, ran: minutesIn(held.ran, held.work) } }, place)
+
   /// The command applied here, before the room has answered.
-  pure def predicts(device: Device, command: Command, votes: Votes, fault: Fault): Device = {
-    pure val after = apply(device.shown, command, votes)
-    shows(device, { clock: after,
-      work: numberAfter(device.work, device.shown, after, command, numberingOf(fault)) })
-  }
+  pure def predicts(device: Device, command: Command, votes: Votes): Device =
+    shows(device, placeAfter(placeShown(device), command, votes))
 
   /// A press is answered. With none left, the room's clock shows.
   pure def settles(device: Device, press: int, fault: Fault): Device = {
     pure val rest = { ...device, pending: device.pending.exclude(Set(press)) }
-    if (rest.pending != Set()) rest
-    else {
-      pure val shown = shows(rest, placeOf(rest.held))
-      if (fault == AnswerSkipsTheLedger) { ...shown, ledger: rest.ledger }
-      else shown
-    }
+    pure val shown =
+      shows(rest, if (rest.pending == Set()) placeOf(rest.held) else placeShown(rest))
+    if (fault == AnswerSkipsTheLedger) { ...shown, ledger: rest.ledger } else shown
   }
 
   /// A row, from the socket or as the answer to this device's press.
@@ -119,45 +129,33 @@ module device {
     else shows(holding, placeOf(held))
   }
 
-  pure def presses(
-    device: Device, command: Command, press: int, votes: Votes, fault: Fault
-  ): Device = {
+  pure def presses(device: Device, command: Command, press: int, votes: Votes): Device = {
     pure val sent = {
       ...device,
       own: device.own.union(Set(press)),
       pending: device.pending.union(Set(press)),
       requests: device.requests.append({ press: press, command: command }),
     }
-    if (takes(device.shown, command)) predicts(sent, command, votes, fault) else sent
+    if (takes(device.shown, command)) predicts(sent, command, votes) else sent
   }
 
   /// The device's own timer reaches the end before the room says so.
-  pure def rollsOver(device: Device, votes: Votes, fault: Fault): Device =
-    predicts(device, simply(Rollover), votes, fault)
+  pure def rollsOver(device: Device, votes: Votes): Device =
+    predicts(device, simply(Rollover), votes)
 
-  /// The page opens and reaches the room. Its details go out straight away.
+  /// The page opens and reaches the room. Its details go out straight away. The saved
+  /// row still says how long a work phase ran that the room has no time for.
   pure def joins(device: Device, held: NumberedRow): Device = {
-    ...device,
-    page: Live, shown: held.row.clock, work: held.work, held: held, owes: true,
-    ledger: reconciled(device.ledger, held.row.clock, held.work, CatchingUp(held.row.ago)),
-    half: newHalf(device.half.micAllowed),
+    ...opensOn(device, placeOf(held), { ...held, ran: over(device.held.ran, held.ran) }),
+    page: Live, owes: true, half: newHalf(device.half.micAllowed),
   }
 
-  /// The page opens with no way to reach the room. It shows the saved row, and the
-  /// ledger is made right for it, as when joining.
+  /// The page opens with no way to reach the room. It shows the saved row.
   pure def waits(device: Device, votes: Votes, fault: Fault): Device =
     if (fault == RowIsNotSaved)
       { ...device, page: Connecting, shown: freshClock(device.shown.lengths),
         work: device.ledger.at }
-    else {
-      pure val place = caughtUp(placeOf(device.held), votes)
-      {
-        ...device,
-        page: Connecting, shown: place.clock, work: place.work,
-        ledger: reconciled(device.ledger, place.clock, place.work,
-          CatchingUp(device.held.row.ago)),
-      }
-    }
+    else { ...opensOn(device, caughtUp(placeOf(device.held), votes), device.held), page: Connecting }
 
   /// The page closes. The ledger, the row and the intention last sent stay, and the pomo goes on running.
   pure def shuts(device: Device): Device = {
@@ -172,15 +170,24 @@ module device {
   pure def quiet(device: Device): bool =
     device.requests == [] and device.nothings == Set() and device.inbox == []
 
-  pure def heldAged(held: NumberedRow): NumberedRow = { ...held, row: rowAged(held.row) }
+  pure def heldAged(held: NumberedRow): NumberedRow = {
+    row: rowAged(held.row), work: held.work,
+    ran: minutesAged(held.row.clock, held.work, held.ran),
+  }
 
   /// A minute passes, for every clock the device holds.
   pure def deviceAged(device: Device): Device = {
-    ...device,
-    shown: if (device.page != Shut) aged(device.shown) else device.shown,
-    held: heldAged(device.held),
-    inbox: device.inbox.foldl([], (rows, held) => rows.append(heldAged(held))),
-    ledger: ledgerAged(device.ledger),
+    pure val later = {
+      ...device,
+      held: heldAged(device.held),
+      inbox: device.inbox.foldl([], (rows, held) => rows.append(heldAged(held))),
+    }
+    if (device.page == Shut) later
+    else {
+      pure val now = { ...later, shown: aged(device.shown),
+        ledger: if (device.shown.running) ranAMinute(device.ledger) else device.ledger }
+      { ...now, ledger: ledgerFor(now, placeShown(now)) }
+    }
   }
 
   /// The device after a step, with one of the mistakes about filed pomos made.

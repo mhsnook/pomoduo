@@ -3,7 +3,7 @@
  *
  * The session's Durable Object runs `apply` when a command arrives, and the
  * device that pressed the button runs the same function at the press, so both
- * reach the same clock. The rules live in tree/rules.md under "The clock".
+ * reach the same clock. docs/state-machines.md has the rules under "The clock".
  */
 
 import type { ClockRow } from './schema'

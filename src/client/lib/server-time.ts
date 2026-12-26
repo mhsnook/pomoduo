@@ -2,8 +2,8 @@
  * A device's view of server time, kept without reading its wall clock.
  *
  * `steadyNow` is `performance.now()`, which never jumps when the device
- * corrects its wall clock. The rules are in tree/rules.md, "Keeping clocks in
- * step".
+ * corrects its wall clock. The rules are in docs/state-machines.md,
+ * "Keeping devices in step".
  */
 
 import { type Clock, remainingIn } from '../../shared/clock'

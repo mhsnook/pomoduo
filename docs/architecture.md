@@ -1,8 +1,45 @@
 # Architecture
 
-How pomoduo works today. For why, and for what is not decided yet, see
-[`tree/architecture.md`](../tree/architecture.md) and
-[`tree/rules.md`](../tree/rules.md).
+How pomoduo works today, and the promises it keeps.
+
+## Promises
+
+Plain sentences that must hold however the app is built.
+
+1. A friend sees your intention and nothing else about your pomo: never an
+   answer, a note, or a next intention you have not started work on.
+2. The "How'd it go?" card never stands between a member and the clock, the
+   call or the vote.
+3. Every pomo that ran a minute or more is in the ledger exactly once. Going
+   back into work reopens it, and never makes a second.
+4. Nothing is lost by ignoring the card. Any answer can be given or changed
+   later from the ledger.
+5. A pomo filed before the answers existed reads as not answered. No view
+   guesses an answer or colours a pomo as if it had one.
+6. The ledger views and the card work with no connection, because everything
+   they read is on the device.
+7. An average says how many weeks are in it and which week it left out.
+8. Nothing a person needs is only in a hover.
+9. The video is never covered and never smaller than 200 by 200 px.
+10. Solo keeps working: every one of these holds in a room of one.
+
+Note: promises 2 and 4 to 7 are about the "How'd it go?" card and the
+history views, which are being built in
+[#21](https://github.com/mhsnook/pomoduo/issues/21).
+
+## Choices
+
+- **State:** party-db, one room per session, and everything shared is a row.
+- **Voice:** Cloudflare Realtime SFU through partytracks, proxied by the
+  Worker. Voice only, no camera.
+- **Identity:** an id per device, kept in `localStorage`.
+
+## Browsers
+
+Desktop Chromium is what pomoduo is built and tested for. The layout holds on
+a phone, down to 360 px wide. Safari and iOS are not chased: the call and
+background sound there are untested. Nothing in the app checks which browser
+it is in.
 
 ## One Worker
 

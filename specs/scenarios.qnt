@@ -1,17 +1,16 @@
 /// The paths worth reading, each a run of the whole product with two devices.
-/// `pomoduoTest.qnt` says what each comes to, as built and with the fix.
+/// `pomoduoTest.qnt` says what each comes to as built.
 module scenarios {
   import clock.* from "./clock"
   import ledger.* from "./ledger"
   import device.* from "./device"
   import faults.* from "./faults"
 
-  const WAY: WayIn
   const MISTAKE: Fault
 
   import pomoduo(
     DEVICES = Set("you", "friend"), OTHERS = Set(), LENGTHS = { work: 2, rest: 1 },
-    TAKING_TURNS = false, WAY_IN = WAY, FAULT = MISTAKE,
+    TAKING_TURNS = false, FAULT = MISTAKE,
     BUDGET = { minutes: 20, presses: 20, lines: 20, answers: 20, troubles: 20 }
   ).* from "./pomoduo"
 

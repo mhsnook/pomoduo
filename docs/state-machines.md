@@ -994,7 +994,7 @@ are about the page.
 | `device.qnt`                       | A press and its answer, rows from the room, the device's own timer, reloads.                   |
 | `pomoduo.qnt`                      | One room with its devices, all that can go wrong between them, and the promises as properties. |
 | `clockCheck.qnt`, `roomCheck.qnt`  | The clock's invariants, and the room's and the call's, on their own.                           |
-| `scenarios.qnt`, `pomoduoTest.qnt` | Named paths, and what each comes to as built and with the fix.                                 |
+| `scenarios.qnt`, `pomoduoTest.qnt` | Named paths, and what each comes to as built.                                                  |
 | `faults.qnt`                       | Mistakes put in on purpose, to show that the checks notice.                                    |
 | `instances.qnt`                    | The sizes the product is checked at.                                                           |
 
@@ -1014,18 +1014,8 @@ long as no press was lost, no two changes crossed, and nobody was away. Otherwis
 promise 3 fails in the ways listed [above](#promises-and-where-they-are-kept), and
 so do promise 1 and the card on a reload with no connection.
 
-**With one way in for the room's clock.** This is modelled but not finished.
-`pageHearsEveryChange` held, and it closes the skip pressed together, the "Start
-over" that crosses a "Start", and the failed skip under a minute. What it leaves:
-
-- A failed "Skip to break" a minute or more in files a second pomo, where it was
-  filed short before. The pomo is already filed, and being told of work again
-  opens another. Telling the page of the failed skip as a jump back reopens it
-  instead, but a failed jump back out of work then makes a second pomo.
-- Presses that cross near the end of a phase, the "+1 min" above, and answers
-  that arrive out of order still break promise 3.
-- What comes of the device being away stays as it is.
-- Promise 1 is no better. Both of its ways through are still there.
+The specs model the app as it is. A proposal under
+[Simpler than this](#simpler-than-this) gets its own model when it is taken up.
 
 ## Simpler than this
 
@@ -1035,8 +1025,11 @@ only.
 - **One way in for the room's clock.** A row from someone else goes through
   `change` and tells the page; the answer to your own press goes through
   `settle` and does not. Sending both through `change` when the phase or the
-  running differs would keep `pageHearsEveryChange`, and with it most of
-  promise 3. [The specs](#the-specs) say what it leaves.
+  running differs would keep `pageHearsEveryChange`. A first model of it closed
+  the skip pressed together, the "Start over" that crosses a "Start", and the
+  failed skip under a minute. It left the rest of promise 3 and all of promise 1
+  open, so it is not enough alone. What is left may share one cause, not yet
+  tested: a device cannot tell which work phase the clock is in.
 - **Say everything again on each new socket.** `member` and `voice` are sent
   when they change. Sending both whenever the socket opens would keep
   `connectedMeansListed` and `halvesAgree`, with no new state.

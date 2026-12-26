@@ -41,7 +41,6 @@ module pomoduo {
   /// Whether everyone waits to press until what came before has arrived. No press
   /// then crosses another change, or a phase that is ending.
   const TAKING_TURNS: bool
-  const WAY_IN: WayIn
   const FAULT: Fault
   const BUDGET: Budget
 
@@ -181,7 +180,7 @@ module pomoduo {
       device.requests != [],
       canFail(device),
       deviceMoves(id, settles({ ...device, requests: device.requests.tail() },
-        device.requests.head().press, false, WAY_IN), troubled(device)),
+        device.requests.head().press), troubled(device)),
     }
   }
 
@@ -195,7 +194,7 @@ module pomoduo {
         or device.inbox.select(row => row.press == press) != [],
       canFail(device),
       deviceMoves(id, settles({ ...device, nothings: device.nothings.exclude(Set(press)) },
-        press, false, WAY_IN), troubled(device)),
+        press), troubled(device)),
     }
   }
 
@@ -207,7 +206,7 @@ module pomoduo {
       device.online,
       device.inbox != [],
       deviceMoves(id, receives({ ...device, inbox: device.inbox.tail() },
-        device.inbox.head(), WAY_IN), spent),
+        device.inbox.head()), spent),
     }
   }
 
@@ -219,7 +218,7 @@ module pomoduo {
       device.online,
       device.inbox == [],
       deviceMoves(id, settles({ ...device, nothings: device.nothings.exclude(Set(press)) },
-        press, false, WAY_IN), spent),
+        press), spent),
     }
   }
 
@@ -233,9 +232,9 @@ module pomoduo {
       device.inbox != [],
       or { made != [], device.nothings.contains(press) },
       deviceMoves(id,
-        if (made != []) receives(device, made.head(), WAY_IN)
+        if (made != []) receives(device, made.head())
         else settles({ ...device, nothings: device.nothings.exclude(Set(press)) },
-          press, false, WAY_IN), spent),
+          press), spent),
     }
   }
 

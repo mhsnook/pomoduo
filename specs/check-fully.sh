@@ -39,11 +39,6 @@ runs instances.qnt asBuilt step 500 \
 runs instances.qnt asBuilt withDropouts 500 pressesAreAnswered devicesAgree
 runs instances.qnt asBuiltAlone step 500 \
   onePomoOpen filedStaysFiled ignoringChangesNothing noAnswerGuessed
-runs instances.qnt withFix withFailures 500 noWorkLost pageHearsEveryChange
-runs instances.qnt turnsWithFix withFailures 500 \
-  noWorkLost noWorkMerged everyMinuteCounted pageHearsEveryChange
-runs instances.qnt turnsWithFixUndone withFailures 500 \
-  noWorkLost noWorkMerged everyMinuteCounted pageHearsEveryChange
 
 always="onePomoOpen filedStaysFiled ignoringChangesNothing noAnswerGuessed"
 promise3="noWorkLost noWorkTwice noWorkMerged everyMinuteCounted pageHearsEveryChange"
@@ -59,15 +54,6 @@ all_runs roomCheck.qnt roomInOrder connected connectedMeansListed halvesAgree
 
 # Nobody's press crosses another change, and none is lost.
 all_runs instances.qnt smallTurnsAsBuilt connected $promise3 $always $in_step
-# Presses cross and are lost, as built and with the fix.
+# Presses cross and are lost.
 all_runs instances.qnt smallAsBuilt withFailures $always $in_step
-all_runs instances.qnt smallWithFix withFailures \
-  noWorkLost pageHearsEveryChange $always $in_step
-all_runs instances.qnt smallWithFixUndone withFailures \
-  noWorkLost pageHearsEveryChange $always $in_step
-# Presses are lost, and none cross.
-for main in smallTurnsWithFix smallTurnsWithFixUndone smallAloneWithFix; do
-  all_runs instances.qnt $main withFailures \
-    noWorkLost noWorkMerged everyMinuteCounted pageHearsEveryChange $always $in_step
-done
 all_runs instances.qnt smallAloneLines connected $always

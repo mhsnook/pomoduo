@@ -16,6 +16,4 @@ quint typecheck roomCheck.qnt
 tests clockCheck.qnt clockCheckTest
 tests roomCheck.qnt roomCheckTest
 tests pomoduoTest.qnt asBuiltTest
-tests pomoduoTest.qnt withFixTest
-tests pomoduoTest.qnt withFixUndoneTest
 tests pomoduoTest.qnt mistakesTest

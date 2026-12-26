@@ -8,19 +8,6 @@ module device {
   import call.* from "./call"
   import ledger.* from "./ledger"
 
-  /// What the page does when the room's clock differs from the one it shows, and
-  /// it was this device's own press that was answered.
-  type WayIn =
-    // As built: the clock moves and the page is not told.
-    | Quietly
-    // The proposal: told like anyone else's change, with the command on the row
-    // now held.
-    | LikeAnyChange
-    // The proposal, read more closely: the same when the room answers with a
-    // row, but a press that came to nothing is told as its opposite. A jump
-    // back is undone by going forward, and anything else by a jump back.
-    | LikeAnyChangeOrUndone
-
   /// A page that opens with no way to reach the room stays connecting.
   type Page = Shut | Connecting | Live
 
@@ -68,23 +55,18 @@ module device {
       heard: { phase: after.phase, running: after.running } }
   }
 
-  /// `settle`: a press is answered. With none left, the room's clock shows.
-  pure def settles(device: Device, press: int, made: bool, way: WayIn): Device = {
+  /// `settle`: a press is answered. With none left, the room's clock shows, and
+  /// the page is not told.
+  pure def settles(device: Device, press: int): Device = {
     pure val rest = { ...device, pending: device.pending.exclude(Set(press)) }
-    pure val held = rest.held.clock
-    pure val same = held.phase == rest.shown.phase and held.running == rest.shown.running
-    if (rest.pending != Set()) rest
-    else if (way == Quietly or same) shows(rest, held)
-    else if (way == LikeAnyChangeOrUndone and not(made))
-      tells(rest, held, nudge(if (jumpsBack(device.own.get(press))) 1 else -1))
-    else tells(rest, held, rest.held.command)
+    if (rest.pending != Set()) rest else shows(rest, rest.held.clock)
   }
 
   /// `receive`: a row, from the socket or as the answer to this device's press.
-  pure def receives(device: Device, row: Row, way: WayIn): Device = {
+  pure def receives(device: Device, row: Row): Device = {
     pure val holding = { ...device, held: row }
     if (row.revision <= device.held.revision) device
-    else if (device.own.keys().contains(row.press)) settles(holding, row.press, true, way)
+    else if (device.own.keys().contains(row.press)) settles(holding, row.press)
     else if (row.command.does == Rollover and device.shown.phase == row.clock.phase
       and device.shown.running and device.shown.left == row.clock.left) shows(holding, row.clock)
     else tells(holding, row.clock, row.command)

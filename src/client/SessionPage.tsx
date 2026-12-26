@@ -29,7 +29,8 @@ import { History } from './components/History'
 import { Ledger } from './components/Ledger'
 import { PhaseGround } from './components/PhaseGround'
 import { PhaseVideo } from './components/PhaseVideo'
-import { EditPomoDialog, ReviewDialog } from './components/PomoDialogs'
+import { EditPomoDialog } from './components/PomoDialogs'
+import { ReviewCard } from './components/ReviewCard'
 import { SideColumn } from './components/SideColumn'
 import {
 	clampMinutes,
@@ -47,12 +48,12 @@ import {
 	afterJoin,
 	askedPomo,
 	dayLabel,
-	draftOf,
 	loadLedger,
 	openPomo,
 	type Pomo,
 	pomoNumberOf,
 	pressFinished,
+	pressOnTask,
 	saveAskingId,
 	saveDay,
 	saveEdit,
@@ -62,6 +63,7 @@ import {
 	savePomos,
 	switchDay,
 	typeIntention,
+	typeNextIntention,
 	workDayOf,
 } from './lib/ledger'
 import { type PlayerReport, reactionTo, type Told } from './lib/player'
@@ -242,10 +244,7 @@ function Session({
 	const [ledger, setLedger] = useState(() => loadLedger(Date.now(), startWith))
 	const { pomos, day, intention, askingId, lastAskedId, nextIntention, askDay } = ledger
 	const current = openPomo(pomos)
-	const [dismissedReviewId, setDismissedReviewId] = useState<string | null>(null)
 	const asked = askedPomo(ledger)
-	const askReview =
-		isBreak && asked !== null && !asked.confirmed && asked.id !== dismissedReviewId
 
 	// the session hears this member's name and intention once typing stops
 	useEffect(() => {
@@ -291,7 +290,6 @@ function Session({
 		settings: showSettings,
 		edit: editing !== null,
 		switch: confirmSwitch !== null,
-		review: askReview,
 		day: askDay,
 		name: askName,
 	})
@@ -322,18 +320,36 @@ function Session({
 		if (connection.getState().clock.endsAt === null) connection.press({ type: 'start' })
 	}, [ledgerReady, connection])
 
+	const focusIntention = () => {
+		flushSync(() => setHistoryOpen(false))
+		document.getElementById('intention-input')?.focus()
+	}
+
 	// The ledger and the video react to the clock, whoever moved it.
 	const onChange = useEffectEvent((change: Extract<SessionEvent, { type: 'change' }>) => {
 		const { before, after, command } = change
 		if (after.phase !== before.phase) {
 			// a switch asked for in the phase that just ended has nothing left to switch
 			setConfirmSwitch(null)
-			setDismissedReviewId(null)
 			sounds.ring()
 		} else if (command.type === 'start') sounds.beep()
 		else sounds.click()
 		const at = { now: Date.now(), id: crypto.randomUUID() }
-		setLedger((l) => afterClockChange(l, change, at))
+		const jumpedBack = command.type === 'nudge' && command.deltaMs < 0
+		const typingNext = document.activeElement?.id === 'next-intention-input'
+		if (after.phase !== 'work' || jumpedBack || !typingNext) {
+			setLedger((l) => afterClockChange(l, change, at))
+			return
+		}
+		// Work starts mid-typing: the intention box takes over, with the space after
+		// the last word still there. It has to be on the page before it can be focused.
+		flushSync(() =>
+			setLedger((l) => {
+				const next = afterClockChange(l, change, at)
+				return l.nextIntention.trim() ? typeIntention(next, l.nextIntention) : next
+			}),
+		)
+		focusIntention()
 	})
 
 	/** Play or pause a player, remembering that the page asked for it. */
@@ -500,11 +516,6 @@ function Session({
 	const updateIntention = (value: string) => setLedger((l) => typeIntention(l, value))
 	const closeDayQuestion = () => setLedger((l) => ({ ...l, askDay: false }))
 
-	const focusIntention = () => {
-		flushSync(() => setHistoryOpen(false))
-		document.getElementById('intention-input')?.focus()
-	}
-
 	const copyInvite = async () => {
 		await navigator.clipboard.writeText(location.href)
 		setCopied(true)
@@ -586,6 +597,18 @@ function Session({
 								onChange={updateIntention}
 								onEnter={enterStarts ? () => press({ type: 'start' }) : undefined}
 								placeholder="one line about what you’ll do"
+							/>
+						</div>
+					)}
+					{isBreak && asked && (
+						<div hidden={showHistory} className="w-full max-w-[660px]">
+							<ReviewCard
+								pomo={asked}
+								nextIntention={nextIntention}
+								onFinished={(finished) => setLedger((l) => pressFinished(l, finished))}
+								onOnTask={(onTask) => setLedger((l) => pressOnTask(l, onTask))}
+								onNextIntention={(next) => setLedger((l) => typeNextIntention(l, next))}
+								onOpenNote={() => setEditing(asked)}
 							/>
 						</div>
 					)}
@@ -822,21 +845,11 @@ function Session({
 				</Modal>
 			)}
 
-			{dialog === 'review' && asked && (
-				<ReviewDialog
-					pomo={asked}
-					onDismiss={() => setDismissedReviewId(asked.id)}
-					onNote={(note) =>
-						setLedger((l) => saveEdit(l, asked, { ...draftOf(asked), note }))
-					}
-					onAnswer={(finished) => setLedger((l) => pressFinished(l, finished))}
-				/>
-			)}
-
 			{dialog === 'edit' && editing && (
 				<EditPomoDialog
 					pomo={editing}
 					otherInProgress={current !== null && current.id !== editing.id}
+					focusNote={!showHistory && editing.id === askingId}
 					onDismiss={() => setEditing(null)}
 					onSave={(draft) => {
 						setLedger((l) => saveEdit(l, editing, draft))

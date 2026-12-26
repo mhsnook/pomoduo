@@ -46,9 +46,9 @@ const MIN_BLOCK_PX = 6
 const REFRESH_MS = 30_000
 
 const FILLS: Record<OnTask, string> = {
-	fully: '#3f9bd8',
-	mostly: '#b9903a',
-	barely: '#c9507e',
+	fully: 'var(--color-fully)',
+	mostly: 'var(--color-mostly)',
+	barely: 'var(--color-barely)',
 }
 
 /** The colour of an average answer, between the two nearest it. No answer has none. */

@@ -245,54 +245,6 @@ and nothing happens. Unmuting alone is not enough to be heard during work.
 An unanswered knock has no timeout rule yet; if one is needed later it folds
 into held chat.
 
-## The review
-
-When work ends, a card asks "How'd it go?" where the intention box sat. It
-replaces the review dialog. It asks three things: did you finish, did you stay
-on task (barely, mostly, fully), and what is next.
-
-- The card stays open for the whole break, beside the call or the dance
-  floor, and never blocks the page. Ignoring it is an answer: the pomo files
-  as not answered and can be answered later from the ledger.
-- An answer saves on the press. There is no submit, and a press can be
-  changed for as long as the card or the ledger shows it.
-- A pomo counts as reviewed once either question is answered.
-- "Still going" carries the intention into the next pomo. "Finished" clears
-  it, unless a different one is already typed.
-- The next intention is drafted on the device during the break and becomes
-  the member's intention when work starts, not before. Until then friends
-  keep seeing the intention of the pomo that just ended.
-- A jump back into work after answering reopens that same pomo and clears its
-  answers. It never starts a second one.
-- A pomo under a minute is dropped, and no card shows for it.
-- The note stays, reachable from the card.
-
-Both answers are the member's own. They live in the ledger and never reach
-the session room. See
-[What you see of your friend](user-stories.md#what-you-see-of-your-friend).
-
-### Promises
-
-Plain sentences that must hold however the review, the ledger views and the
-layout are built.
-
-1. A friend sees your intention and nothing else about your pomo: never an
-   answer, a note, or a next intention you have not started work on.
-2. The card never stands between a member and the clock, the call or the
-   vote.
-3. Every pomo that ran a minute or more is in the ledger exactly once. Going
-   back into work reopens it, and never makes a second.
-4. Nothing is lost by ignoring the card. Any answer can be given or changed
-   later from the ledger.
-5. A pomo filed before the answers existed reads as not answered. No view
-   guesses an answer or colours a pomo as if it had one.
-6. The ledger views and the card work with no connection, because everything
-   they read is on the device.
-7. An average says how many weeks are in it and which week it left out.
-8. Nothing a person needs is only in a hover.
-9. The video is never covered and never smaller than 200 by 200 px.
-10. Solo keeps working: every one of these holds in a room of one.
-
 ## Word pairs
 
 The concepts above have current words, and the words are skinnable:

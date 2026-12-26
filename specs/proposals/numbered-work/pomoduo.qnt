@@ -30,8 +30,11 @@ module pomoduo {
 
   /// For checking only, about one device: the minutes each work phase ran while
   /// its page was joined and connected, the lines typed under "Next up" that no
-  /// work has started on, and the pomos ever filed.
-  type Truth = { ran: int -> int, drafts: Set[int], filed: Set[int] }
+  /// work has started on, and the pomos ever filed. `waiting` has those lines too,
+  /// each with the number of the break it was typed in, until the room has been in
+  /// a later work phase, whether or not the page has heard of it.
+  type Truth =
+    { ran: int -> int, drafts: Set[int], waiting: int -> int, filed: Set[int] }
 
   var room: Room
   /// The number on the room's clock row.
@@ -62,8 +65,12 @@ module pomoduo {
         val ledger = now.get(id).ledger
         val typed = if (ledger.nextIntention > spent.lines) Set(ledger.nextIntention) else Set()
         val drafts = truth.drafts.union(typed)
+        val waiting = typed.fold(truth.waiting, (lines, line) => lines.put(line, now.get(id).work))
+        val reached = if (sent == []) number else sent[sent.length() - 1].work
         {
           ran: truth.ran,
+          waiting: waiting.keys().filter(line => not(working and waiting.get(line) < reached))
+            .mapBy(line => waiting.get(line)),
           drafts: if (working) drafts.exclude(Set(ledger.intention)) else drafts,
           filed: truth.filed.union(ledger.pomos.keys().filter(k => isClosed(ledger, k))),
         }
@@ -85,7 +92,7 @@ module pomoduo {
       number' = 1,
       devices' = DEVICES.mapBy(id =>
         { ...joins(newDevice(LENGTHS, false), { row: start.row, work: 1 }, FAULT), owes: false }),
-      truths' = DEVICES.mapBy(_ => { ran: Map(), drafts: Set(), filed: Set() }),
+      truths' = DEVICES.mapBy(_ => { ran: Map(), drafts: Set(), waiting: Map(), filed: Set() }),
       spent' = { minutes: 0, presses: 0, lines: 0, answers: 0, troubles: 0 },
     }
   }
@@ -470,6 +477,12 @@ module pomoduo {
     any { withFailures, losesConnection(id), regainsConnection(id) }
   }
 
+  /// Everything but an answer that passes the rows ahead of it.
+  action inOrder = {
+    nondet id = DEVICES.oneOf()
+    any { withDropouts, withReloads, picks(id), usesCall(id), tellsPlace(id) }
+  }
+
   /// Everything, the vote and the call included.
   action step = {
     nondet id = DEVICES.oneOf()
@@ -531,6 +544,12 @@ module pomoduo {
   val pressesAreAnswered = DEVICES.forall(id =>
     isSettled(id) implies devices.get(id).pending == Set())
 
+  /// Promise 3, for as long as no press is left unanswered for good. One that is
+  /// stays pending until a reload, so this is asked only while none is.
+  val answeredMeansKept = DEVICES.forall(id => devices.get(id).pending == Set()) implies and {
+    noWorkLost, noWorkTwice, noWorkMerged, everyMinuteCounted, devicesAgree,
+  }
+
   /// Once everything has arrived, a device shows the room's clock.
   val devicesAgree = DEVICES.forall(id =>
     isSettled(id) implies
@@ -540,6 +559,12 @@ module pomoduo {
   /// Answers have no way there at all: no request in this model carries one.
   val friendSeesIntentionOnly = DEVICES.forall(id =>
     not(truths.get(id).drafts.contains(room.members.get(id).intention)))
+
+  /// The same, but a line may be seen once the room has been in the work phase it was
+  /// for, even if that ended before the page heard of it.
+  val friendSeesNothingAhead = DEVICES.forall(id =>
+    friendSeesIntentionOnly
+      or not(truths.get(id).waiting.keys().contains(room.members.get(id).intention)))
 
   /// Promise 4: a closed pomo stays as it was filed.
   val ignoringChangesNothing = DEVICES.forall(id => {

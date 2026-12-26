@@ -9,17 +9,6 @@ module numberedWorkTest {
   import ledger.* from "./ledger"
   import device.* from "./device"
   import scenarios(MISTAKE = NoFault, COUNTED = AsTheAppCounts).* from "./scenarios"
-  import scenarios(MISTAKE = NoFault, COUNTED = ByNumber) as byNumber from "./scenarios"
-
-  // Mistakes, one each. The checks have to notice.
-  import scenarios(MISTAKE = WrongNumbering(EveryEntryCounts), COUNTED = AsTheAppCounts)
-    as everyEntryCounts from "./scenarios"
-  import scenarios(MISTAKE = WrongNumbering(JumpOutKeepsNumber), COUNTED = AsTheAppCounts)
-    as jumpOutKeepsNumber from "./scenarios"
-  import scenarios(MISTAKE = AnswerSkipsTheLedger, COUNTED = AsTheAppCounts)
-    as answerSkipsTheLedger from "./scenarios"
-  import scenarios(MISTAKE = IntentionDoesNotWait, COUNTED = AsTheAppCounts)
-    as intentionDoesNotWait from "./scenarios"
 
   // Promise 3, broken as built because the page is not told
 
@@ -64,6 +53,11 @@ module numberedWorkTest {
   run aFailedBackToWorkPutsTheNextIntentionBackTest = lostBackToWork.expect(and {
     not(aFriendSeesTheNextIntention), nextIntentionOf("you") == 1,
   })
+  /// The work it was for ran for no time, and by the as-built check the line is
+  /// still a next intention. The room had been in that work phase all the same.
+  run aFriendSeesTheLineOfWorkThatWasSkippedTest = workOverBeforeItIsHeard.expect(and {
+    aFriendSeesTheNextIntention, not(aFriendSeesALineAhead), friendSees("you") == 1,
+  })
 
   // Promises 4, 5 and 6
 
@@ -101,6 +95,11 @@ module numberedWorkTest {
     ledgerOf("you").get(2).intention == 2, friendSees("you") == 2,
     not(aFriendSeesTheNextIntention),
   })
+  /// The page goes on with its own clock, behind the room's, until a reload. The
+  /// number is on a row that it holds and does not show.
+  run anUnansweredPressLosesMinutesTest = bothSkipWithOneUnanswered.expect(and {
+    theClocksDiffer, aPomoIsLost, minutesAreMissing,
+  })
   /// The answer goes, as it does on a jump back into work.
   run aFailedSkipTakesBackTheAnswerTest = lostSkipAnswered.expect(and {
     promise3Holds, ledgerOf("you").get(1).open, ledgerOf("you").get(1).finished == NotAnswered,
@@ -108,19 +107,41 @@ module numberedWorkTest {
 
   // Where a work phase begun again counts as one or as two
 
-  /// Both came before the start of the second work phase and into it again. It has
-  /// one number and one pomo, and the as-built checks count two work phases.
-  run jumpingBackOutAndInAgainIsOnePomoTest = bothJumpBackLater.expect(and {
+  /// "you" goes back to before the second work phase and into it again. It has one
+  /// number and one pomo. The as-built checks count two work phases, and the app
+  /// makes two pomos.
+  run jumpingBackOutAndInAgainIsOnePomoTest = backOutAndInAgain.expect(and {
     twoWorkPhasesAreOnePomo, ledgerOf("you").keys() == Set(1, 2),
   })
+  run jumpingBackTogetherLaterIsOnePomoTest = bothJumpBackLater.expect(and {
+    twoWorkPhasesAreOnePomo, ledgerOf("you").keys() == Set(1, 2),
+  })
+}
+
+/// The same paths where they are counted by the number, and with one mistake each.
+/// The checks have to notice every mistake.
+module variantsTest {
+  import work.* from "./work"
+  import ledger.* from "./ledger"
+  import device.* from "./device"
+  import scenarios(MISTAKE = NoFault, COUNTED = ByNumber) as byNumber from "./scenarios"
+  import scenarios(MISTAKE = WrongNumbering(EveryEntryCounts), COUNTED = AsTheAppCounts)
+    as everyEntryCounts from "./scenarios"
+  import scenarios(MISTAKE = WrongNumbering(JumpOutKeepsNumber), COUNTED = AsTheAppCounts)
+    as jumpOutKeepsNumber from "./scenarios"
+  import scenarios(MISTAKE = AnswerSkipsTheLedger, COUNTED = AsTheAppCounts)
+    as answerSkipsTheLedger from "./scenarios"
+  import scenarios(MISTAKE = IntentionDoesNotWait, COUNTED = AsTheAppCounts)
+    as intentionDoesNotWait from "./scenarios"
+
+  run countedByNumberThatIsRightTest =
+    byNumber::backOutAndInAgain.expect(byNumber::promise3Holds)
   run countedByNumberItIsOneWorkPhaseTest =
     byNumber::bothJumpBackLater.expect(byNumber::promise3Holds)
   run throughTheBreakAndBackIsTheSameTwoPomosTest =
     byNumber::backThroughTheBreak.expect(and {
       byNumber::promise3Holds, byNumber::ledgerOf("you").keys() == Set(1, 2),
     })
-
-  // The mistakes
 
   run everyEntryCountsTest =
     everyEntryCounts::jumpBackAndOn.expect(everyEntryCounts::aPomoIsThereTwice)

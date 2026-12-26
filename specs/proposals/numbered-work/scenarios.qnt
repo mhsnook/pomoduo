@@ -165,6 +165,11 @@ module scenarios {
   /// The second work phase, a minute in.
   run secondWork = cardIsUp.then(does("you", skip)).then(minutePasses)
 
+  /// Back out of the second work phase, and into it again when the break ends.
+  run backOutAndInAgain = secondWork
+    .then(does("you", nudge(-1))).then(does("you", nudge(-1)))
+    .then(minutePasses).then(phaseEnds).then(minutePasses)
+
   /// `bothJumpBack` in the second work phase, which has a break before it.
   run bothJumpBackLater = secondWork
     .then(press("friend", nudge(-1))).then(press("you", nudge(-1)))
@@ -185,6 +190,21 @@ module scenarios {
   run typesInStoppedWork = intoStoppedWork.then(typesIntention("you"))
     .then(tellsIntention("you")).then(does("you", start)).then(minutePasses)
 
+  /// A next intention typed, and the friend presses "Back to work" and "Skip to
+  /// break" at once. The room has left the second work phase before you hear of it.
+  run workOverBeforeItIsHeard = cardIsUp.then(typesNextIntention("you"))
+    .then(press("friend", skip)).then(press("friend", skip))
+    .then(roomAnswers("friend")).then(roomAnswers("friend"))
+    .then(bothHear).then(bothHear).then(tellsIntention("you"))
+
+  /// The answer to one press is never counted, and later both press "Skip to
+  /// break" at once.
+  run bothSkipWithOneUnanswered = answersOutOfOrder
+    .then(does("friend", skip)).then(minutePasses)
+    .then(press("friend", skip)).then(press("you", skip))
+    .then(roomAnswers("friend")).then(roomAnswers("you"))
+    .then(bothHear).then(bothHear).then(minutePasses).then(pageRollsOver("you"))
+
   /// "Finished" is pressed on the card, and "Skip to break" then fails.
   run lostSkipAnswered = init.then(does("you", start)).then(minutePasses)
     .then(press("you", skip)).then(answers("you", 1, SaidFinished)).then(requestFails("you"))
@@ -203,10 +223,12 @@ module scenarios {
   val minutesAreMissing = not(everyMinuteCounted)
   val theLedgerIsBehindTheClock = not(ledgerFitsClock)
   val aFriendSeesTheNextIntention = not(friendSeesIntentionOnly)
+  val aFriendSeesALineAhead = not(friendSeesNothingAhead)
   val anAnswerIsGuessed = not(noAnswerGuessed)
   val aFiledPomoIsChanged = not(ignoringChangesNothing)
   val aFiledPomoIsGone = not(filedStaysFiled)
   val theCardIsGone = not(cardNeedsNoRoom)
+  val theClocksDiffer = not(devicesAgree)
   val aPressIsNeverAnswered = not(pressesAreAnswered)
 
   def ledgerOf(id: str): int -> Pomo = devices.get(id).ledger.pomos

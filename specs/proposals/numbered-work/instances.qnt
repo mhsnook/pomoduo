@@ -21,3 +21,15 @@ module proposedAlone {
     BUDGET = { minutes: 6, presses: 4, lines: 3, answers: 2, troubles: 2 }
   ).* from "./pomoduo"
 }
+
+/// One device followed, for every run rather than random ones.
+module smallProposed {
+  import clock.* from "../../clock"
+  import work.* from "./work"
+  import device.* from "./device"
+  import pomoduo(
+    DEVICES = Set("you"), OTHERS = Set("friend"), LENGTHS = { work: 2, rest: 1 },
+    TAKING_TURNS = false, FAULT = NoFault, COUNT = ByNumber,
+    BUDGET = { minutes: 3, presses: 2, lines: 0, answers: 0, troubles: 1 }
+  ).* from "./pomoduo"
+}

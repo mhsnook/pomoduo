@@ -223,6 +223,8 @@ stateDiagram-v2
   An empty end reopens it, and only one pomo can be open at a time. Saving it
   changes only the fields the person changed, on the pomo as it is by then,
   because the clock can close or reopen the pomo while the dialog is open.
+  Reopening a pomo, or renaming the open one, moves the intention with it.
+  Closing one leaves the intention as it was.
 - `reset` and `end` during work pause the open pomo rather than close it.
 - A note holds only what the person wrote. It starts empty.
 
@@ -262,9 +264,12 @@ in the ledger and closed. It is not a dialog and waits behind nothing.
   asked about, does to the next intention what pressing that answer does.
 - A break that asks about no pomo leaves the last pomo asked about as it was.
 - A jump back into work with no pomo to reopen changes neither intention.
+- A pomo reopened by hand in a break is still open when work starts, and carries
+  on. The intention stays that pomo's. The next intention waits for the break
+  after it, or is emptied if it is that pomo's intention.
 
-When a break turns to work with a pomo being asked about, the intention
-becomes:
+When a break turns to work with a pomo being asked about and none open, the
+intention becomes:
 
 ```mermaid
 flowchart TD
@@ -286,8 +291,11 @@ Invariants:
   work from that break opens a second pomo for the same work phase. A jump back
   into work while the device was away looks like work starting, so joining opens
   a second pomo too.
+- While a pomo is open, the intention is that pomo's intention, however the pomo
+  came to be open.
 - During a break the intention does not change, so the room and every friend
-  keep seeing the intention of the pomo that just ended. The next intention
+  keep seeing the intention of the pomo that just ended. The one exception is a
+  pomo reopened by hand, whose intention they see instead. The next intention
   reaches the room only by becoming the intention when work starts.
 - The answers, the note and the next intention are never in a request to the
   room.
@@ -340,7 +348,7 @@ from the room arrives, on the latest ledger:
 
 | The clock is                         | The ledger holds                | Then                                                                                                                                                               |
 | ------------------------------------ | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| in the work phase a pomo is open for | that open pomo                  | It carries on, with its worked time caught up.                                                                                                                     |
+| in the work phase a pomo is open for | that open pomo                  | It carries on, with its worked time caught up, and the intention is its own.                                                                                       |
 | past that work phase                 | an open pomo a closed tab left  | It closes at the earlier of now and its full length, not answered. No card shows for it, no pomo is being asked about, and the last pomo asked about is forgotten. |
 | in a break                           | a closed pomo being asked about | The card comes back with its answers and the next intention.                                                                                                       |
 | in work                              | a closed pomo being asked about | Work started while the device was gone: the intention is set as above, once.                                                                                       |

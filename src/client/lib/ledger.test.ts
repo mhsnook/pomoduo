@@ -805,6 +805,64 @@ describe('saving the edit form', () => {
 		expect(finished.nextIntention).toBe('')
 	})
 
+	const reopenFirst = (l: LedgerState) =>
+		saveEdit(l, l.pomos[0], { ...draftOf(l.pomos[0]), end: '' })
+
+	it('puts a pomo’s intention in the box when it is reopened', () => {
+		const older = pomoAt(T - 60 * MIN, WORK_MS, { intention: 'write docs' })
+		const { ledger } = doing(
+			{ ...morning, ledger: { ...empty, pomos: [older] } },
+			reopenFirst,
+		)
+		expect(openPomo(ledger.pomos)?.id).toBe(older.id)
+		expect(ledger.intention).toBe('write docs')
+	})
+
+	it('moves the box with the open pomo’s intention, and for no closed one', () => {
+		const { ledger } = play(inFirstBreak, [5, rollover])
+		const [closed, open] = ledger.pomos
+		const renamed = (p: Pomo) => ({ ...draftOf(p), intention: 'write docs' })
+		expect(saveEdit(ledger, open, renamed(open)).intention).toBe('write docs')
+		expect(saveEdit(ledger, closed, renamed(closed)).intention).toBe('ship it')
+	})
+
+	it('leaves the intention as it was when the open pomo is closed by hand', () => {
+		const { ledger, now } = play(morning, [0, start], [10, pause])
+		const [open] = ledger.pomos
+		const draft = {
+			...draftOf(open),
+			intention: 'write docs',
+			end: toLocalInput(new Date(now).toISOString()),
+		}
+		const saved = saveEdit(ledger, open, draft)
+		expect(saved.pomos[0]).toMatchObject({ intention: 'write docs' })
+		expect(openPomo(saved.pomos)).toBeNull()
+		expect(saved.intention).toBe('ship it')
+	})
+
+	it('carries a pomo reopened in a break into work with its own intention', () => {
+		const reopened = doing(
+			inFirstBreak,
+			(l) => typeNextIntention(l, 'write docs'),
+			(l) => pressFinished(l, true),
+			reopenFirst,
+		)
+		const working = play(reopened, [5, rollover])
+		expect(working.ledger.pomos).toHaveLength(1)
+		expect(openPomo(working.ledger.pomos)?.intention).toBe('ship it')
+		expect(working.ledger).toMatchObject({
+			intention: 'ship it',
+			nextIntention: 'write docs',
+		})
+		const { ledger } = play(working, [25, rollover], [5, rollover])
+		expect(ledger.intention).toBe('write docs')
+	})
+
+	it('drops a filled-in "Next up" when the reopened pomo carries on into work', () => {
+		const reopened = doing(inFirstBreak, (l) => pressFinished(l, false), reopenFirst)
+		expect(play(reopened, [5, rollover]).ledger.nextIntention).toBe('')
+	})
+
 	it('leaves "Next up" alone for any other pomo, or when that answer did not change', () => {
 		const { ledger } = inFirstBreak
 		const notAsked = { ...ledger, askingId: null }
@@ -859,6 +917,11 @@ describe('afterJoin', () => {
 	it('files under the day of the pomo it carries on', () => {
 		const newDay = doing(working, (l) => ({ ...l, day: '2026-11-28' }))
 		expect(joining(newDay, 1).ledger.day).toBe(today)
+	})
+
+	it('puts the intention of the pomo it carries on back in the box', () => {
+		const newDay = doing(working, (l) => ({ ...l, day: '2026-11-28', intention: '' }))
+		expect(joining(newDay, 1).ledger.intention).toBe('ship it')
 	})
 
 	it('closes a pomo whose work phase is over at its full length, and asks about nothing', () => {
@@ -1022,6 +1085,8 @@ describe('every pomo that ran a minute or more is in the ledger exactly once', (
 				expect(ids).toEqual(expect.arrayContaining(ranAMinute.map((p) => p.id)))
 				expect(new Set(ids).size).toBe(ids.length)
 				expect(to.ledger.pomos.filter((p) => p.end === null).length).toBeLessThan(2)
+				const { intention } = to.ledger
+				expect(openPomo(to.ledger.pomos)?.intention ?? intention).toBe(intention)
 				expect(ids).toEqual(reopens(from, to, command) ? idsOf(from) : ids)
 				walk(to, depth - 1)
 			}

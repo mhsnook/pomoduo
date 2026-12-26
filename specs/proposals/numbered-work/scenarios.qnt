@@ -1,0 +1,211 @@
+/// The paths of `specs/scenarios.qnt`, step for step, on the proposal. The last
+/// group is new. `numberedWorkTest.qnt` says what each comes to.
+module scenarios {
+  import clock.* from "../../clock"
+  import work.* from "./work"
+  import ledger.* from "./ledger"
+  import device.* from "./device"
+
+  const MISTAKE: Fault
+  const COUNTED: Count
+
+  import pomoduo(
+    DEVICES = Set("you", "friend"), OTHERS = Set(), LENGTHS = { work: 2, rest: 1 },
+    TAKING_TURNS = false, FAULT = MISTAKE, COUNT = COUNTED,
+    BUDGET = { minutes: 20, presses: 20, lines: 20, answers: 20, troubles: 20 }
+  ).* from "./pomoduo"
+
+  pure val start = simply(Start)
+  pure val pause = simply(Pause)
+  pure val skip = simply(Skip)
+  pure val reset = simply(Reset)
+
+  /// Both devices hear the last row.
+  run bothHear = rowArrives("you").then(rowArrives("friend"))
+  /// A press that goes as it should.
+  run does(id: str, command: Command): bool =
+    press(id, command).then(roomAnswers(id)).then(bothHear)
+  /// The phase runs out, on both pages and in the room.
+  run phaseEnds =
+    pageRollsOver("you").then(pageRollsOver("friend")).then(roomWakesUp).then(bothHear)
+
+  /// Work ran a minute and "you" skipped to the break, where the card is up.
+  run cardIsUp = init.then(does("you", start)).then(minutePasses).then(does("you", skip))
+
+  /// "Skip to break" under a minute in, and the request is lost.
+  run lostSkipEarly = init.then(does("you", start))
+    .then(press("you", skip)).then(requestFails("you")).then(minutePasses)
+
+  /// The same, a minute in. The rest of the work phase runs out.
+  run lostSkipLater = init.then(does("you", start)).then(minutePasses)
+    .then(press("you", skip)).then(requestFails("you")).then(minutePasses).then(phaseEnds)
+
+  /// "Back a minute" a minute after going back a minute, so it leaves work, and
+  /// the request is lost.
+  run lostJumpOutOfWork = init.then(does("you", start)).then(minutePasses)
+    .then(does("you", nudge(-1)))
+    .then(press("you", nudge(-1))).then(requestFails("you")).then(minutePasses)
+
+  /// Both press "Skip to break" at once. The room goes to the break and back to work.
+  run bothSkip = init.then(does("you", start)).then(minutePasses)
+    .then(press("you", skip)).then(press("friend", skip))
+    .then(roomAnswers("you")).then(roomAnswers("friend"))
+    .then(bothHear).then(bothHear).then(minutePasses)
+
+  /// "Start over" reaches the room just before "Start". The clock runs.
+  run resetCrossesStart = init
+    .then(press("friend", reset)).then(press("you", start))
+    .then(roomAnswers("friend")).then(roomAnswers("you"))
+    .then(bothHear).then(bothHear).then(minutePasses)
+
+  /// The friend presses "+1 min" as work runs out. The room takes it in time, and
+  /// your own timer has already gone to the break.
+  run oneMoreMinute = init.then(does("you", start)).then(minutePasses).then(minutePasses)
+    .then(press("friend", stretch(1))).then(roomAnswers("friend"))
+    .then(pageRollsOver("you")).then(bothHear).then(minutePasses)
+
+  /// Both go back a minute at once. The second lands at the top of work, so the
+  /// room goes into a break, and then on to the next work.
+  run bothJumpBack = init.then(does("you", start)).then(minutePasses)
+    .then(press("friend", nudge(-1))).then(press("you", nudge(-1)))
+    .then(roomAnswers("friend")).then(roomAnswers("you"))
+    .then(bothHear).then(bothHear)
+    .then(minutePasses).then(phaseEnds).then(minutePasses)
+
+  /// A next intention typed, and the stopped clock made shorter past its end. Work
+  /// is up and has not started. As built the page then tells the room its intention.
+  /// Here it has not changed, so there is nothing to tell: `intoStoppedWorkTold`.
+  run intoStoppedWork = cardIsUp.then(typesNextIntention("you"))
+    .then(does("you", pause)).then(does("you", stretch(-1)))
+  run intoStoppedWorkTold = intoStoppedWork.then(tellsIntention("you"))
+
+  /// A next intention typed, and "Back to work" is lost.
+  run lostBackToWork = cardIsUp.then(typesNextIntention("you"))
+    .then(press("you", skip)).then(requestFails("you")).then(tellsIntention("you"))
+
+  /// The page closed in work and opened in the break, and someone jumps back.
+  run jumpBackAfterReload = init.then(does("you", start)).then(minutePasses)
+    .then(closesPage("you"))
+    .then(press("friend", skip)).then(roomAnswers("friend")).then(rowArrives("friend"))
+    .then(opensPage("you")).then(tellsIntention("you"))
+    .then(does("friend", nudge(-1))).then(minutePasses)
+
+  /// The page is closed while someone jumps back into work.
+  run jumpBackWhileAway = cardIsUp.then(closesPage("you"))
+    .then(press("friend", nudge(-1))).then(roomAnswers("friend")).then(rowArrives("friend"))
+    .then(opensPage("you")).then(tellsIntention("you")).then(minutePasses)
+
+  /// The page closes in one work phase and opens in the next.
+  run backInLaterWork = init.then(does("you", start)).then(minutePasses)
+    .then(closesPage("you"))
+    .then(press("friend", skip)).then(roomAnswers("friend")).then(rowArrives("friend"))
+    .then(press("friend", skip)).then(roomAnswers("friend")).then(rowArrives("friend"))
+    .then(minutePasses)
+    .then(opensPage("you")).then(tellsIntention("you")).then(minutePasses)
+
+  /// "Start over", and the page reloads before the clock starts again.
+  run reloadAfterReset = init.then(does("you", start)).then(minutePasses)
+    .then(does("you", reset))
+    .then(closesPage("you")).then(opensPage("you")).then(tellsIntention("you"))
+    .then(does("you", start)).then(minutePasses)
+
+  /// The connection is gone from one work phase to the next, with the page up. Its
+  /// own timer keeps time, and then every change it missed arrives in turn.
+  run connectionGoneTwoPhases = init.then(does("you", start)).then(losesConnection("you"))
+    .then(minutePasses).then(minutePasses)
+    .then(pageRollsOver("you")).then(pageRollsOver("friend"))
+    .then(roomWakesUp).then(rowArrives("friend"))
+    .then(minutePasses)
+    .then(pageRollsOver("you")).then(pageRollsOver("friend"))
+    .then(roomWakesUp).then(rowArrives("friend"))
+    .then(minutePasses)
+    .then(regainsConnection("you")).then(rowArrives("you")).then(rowArrives("you"))
+    .then(minutePasses)
+
+  /// Two quick presses, and the answer to the second passes the row of the first.
+  run answersOutOfOrder = init
+    .then(press("you", start)).then(press("you", skip))
+    .then(roomAnswers("you")).then(roomAnswers("you"))
+    .then(answerOvertakesFor("you", 2))
+    .then(bothHear).then(bothHear)
+
+  /// The page reloads in a break with the card up, and cannot reach the room.
+  run reloadWithNoConnection = cardIsUp.then(closesPage("you"))
+    .then(losesConnection("you")).then(opensPage("you"))
+
+  /// The connection goes with the card up. The card is answered all the same.
+  run cardWithNoConnection = cardIsUp.then(losesConnection("you"))
+    .then(answers("you", 1, SaidFinished)).then(typesNextIntention("you"))
+
+  /// The card is left alone until work is on again.
+  run cardIgnored = cardIsUp.then(minutePasses).then(phaseEnds).then(minutePasses)
+
+  /// And then the pomo is answered from the ledger.
+  run cardAnsweredLater = cardIgnored.then(answers("you", 1, SaidFinished))
+
+  /// The card is up and a line is typed under "Next up".
+  run nextIntentionTyped = cardIsUp.then(typesNextIntention("you"))
+
+  /// And something goes to the room. As built nothing does, and this cannot run.
+  run nextIntentionSent = nextIntentionTyped.then(tellsIntention("you"))
+
+  /// The next work begins with a new intention.
+  run newIntentionInNextWork = cardIgnored.then(typesIntention("you"))
+
+  /// Back into work from the break, a minute more, and the break again.
+  run jumpBackAndOn = cardIsUp.then(does("you", nudge(-1))).then(minutePasses).then(phaseEnds)
+
+  // New paths
+
+  /// "Back to work" at once goes too far, and "you" goes back twice, through the
+  /// break and into the work before it.
+  run backPastAnUnusedWork = cardIsUp.then(does("you", skip))
+    .then(does("you", nudge(-1))).then(does("you", nudge(-1))).then(minutePasses)
+
+  /// The second work phase, a minute in.
+  run secondWork = cardIsUp.then(does("you", skip)).then(minutePasses)
+
+  /// `bothJumpBack` in the second work phase, which has a break before it.
+  run bothJumpBackLater = secondWork
+    .then(press("friend", nudge(-1))).then(press("you", nudge(-1)))
+    .then(roomAnswers("friend")).then(roomAnswers("you"))
+    .then(bothHear).then(bothHear)
+    .then(minutePasses).then(phaseEnds).then(minutePasses)
+
+  /// Back out of the second work phase, on into the first, and through to the
+  /// second again.
+  run backThroughTheBreak = secondWork
+    .then(does("you", nudge(-1))).then(does("you", nudge(-1))).then(does("you", nudge(-1)))
+    .then(minutePasses).then(phaseEnds).then(minutePasses).then(phaseEnds).then(minutePasses)
+
+  /// The next intention waits in stopped work, and then work starts.
+  run startsStoppedWork = intoStoppedWork.then(does("you", start)).then(tellsIntention("you"))
+
+  /// A line typed in the intention box while it waits.
+  run typesInStoppedWork = intoStoppedWork.then(typesIntention("you"))
+    .then(tellsIntention("you")).then(does("you", start)).then(minutePasses)
+
+  /// The answer to "Still going" is given, and "Skip to break" then fails.
+  run lostSkipAnswered = init.then(does("you", start)).then(minutePasses)
+    .then(press("you", skip)).then(answers("you", 1, SaidFinished)).then(requestFails("you"))
+
+  // What a run comes to, for the tests to expect.
+
+  val promise3Holds = and {
+    noWorkLost, noWorkTwice, noWorkMerged, onePomoOpen, everyMinuteCounted, ledgerFitsClock,
+  }
+  val aPomoIsLost = not(noWorkLost)
+  val aPomoIsThereTwice = not(noWorkTwice)
+  val twoWorkPhasesAreOnePomo = not(noWorkMerged)
+  val minutesAreMissing = not(everyMinuteCounted)
+  val theLedgerIsBehindTheClock = not(ledgerFitsClock)
+  val aFriendSeesTheNextIntention = not(friendSeesIntentionOnly)
+  val anAnswerIsGuessed = not(noAnswerGuessed)
+  val aFiledPomoIsChanged = not(ignoringChangesNothing)
+  val aFiledPomoIsGone = not(filedStaysFiled)
+  val theCardIsGone = not(cardNeedsNoRoom)
+  val aPressIsNeverAnswered = not(pressesAreAnswered)
+
+  def ledgerOf(id: str): int -> Pomo = devices.get(id).ledger.pomos
+  def nextIntentionOf(id: str): int = devices.get(id).ledger.nextIntention
+}

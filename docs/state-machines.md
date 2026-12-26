@@ -262,8 +262,10 @@ With no pomo being asked about, the intention stays what it was.
 Invariants:
 
 - Every pomo that ran a minute or more is in the ledger exactly once. No step
-  opens a pomo while another is open, and a jump back reopens rather than
-  opens.
+  opens a pomo while another is open, and a jump back reopens the pomo being
+  asked about rather than opening one. The one exception: a pomo closed on
+  joining is not being asked about, so a jump back into work from that break
+  opens a second pomo for the same work phase.
 - During a break the intention does not change, so the room and every friend
   keep seeing the intention of the pomo that just ended. The next intention
   reaches the room only by becoming the intention when work starts.

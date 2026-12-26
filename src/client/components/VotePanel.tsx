@@ -1,30 +1,10 @@
 import type { Clock } from '../../shared/clock'
-import {
-	BREAK_KINDS,
-	type BreakKind,
-	defaultKind,
-	type standing,
-} from '../../shared/vote'
+import { BREAK_KINDS, type BreakKind, defaultKind } from '../../shared/vote'
 import { cn } from '../lib/format'
+import { picks, type Standing, standingReason } from '../lib/vote-wording'
 import { SideHeading } from './ui'
 
 const KIND_NAME: Record<BreakKind, string> = { dance: 'Dance', yap: 'Yap' }
-
-type Standing = ReturnType<typeof standing>
-
-const picks = (n: number) => `${n} ${n === 1 ? 'pick' : 'picks'}`
-
-/** How the vote stands, in one line: what wins if work ends now, and why. */
-function standingLine({ total, leader }: Standing, clock: Clock) {
-	if (total.dance === 0 && total.yap === 0)
-		return `Nobody has picked, so it defaults to a ${leader} break.`
-	if (total.dance === total.yap)
-		return clock.tally.lastLoser
-			? `Tied, so ${KIND_NAME[leader]} wins: it lost last time.`
-			: `Tied, so ${KIND_NAME[leader]} goes first.`
-	const banked = clock.tally.bank[leader]
-	return `${KIND_NAME[leader]} is winning with ${picks(total[leader])}${banked > 0 ? `, ${banked} of them banked` : ''}.`
-}
 
 /**
  * The break vote: pick the kind of break this pomo ends in, and see how it
@@ -47,14 +27,13 @@ export function VotePanel({
 	onVote: (kind: BreakKind | null) => void
 }) {
 	if (here < 2) return null
-	const { cast } = vote
+	const { cast, leader } = vote
+	const { bank } = clock.tally
 
 	return (
 		<section data-testid="vote" className="flex flex-col gap-2.5">
 			<div className="flex items-baseline justify-between gap-2">
-				<SideHeading>
-					{clock.phase === 'break' ? 'Next break will be' : 'This break will be'}
-				</SideHeading>
+				<SideHeading>Vote for the next break</SideHeading>
 				<button
 					type="button"
 					data-testid="vote-rules"
@@ -74,13 +53,13 @@ export function VotePanel({
 					{/* the layout sits inside: a display class on the popover itself would keep it open */}
 					<div className="flex flex-col gap-2">
 						<p>
-							Saying nothing is not a vote. With nobody picking it is a{' '}
-							{defaultKind(here)} break.
+							Saying nothing is not a vote. With nobody picking and nothing banked, it is
+							a {defaultKind(here)} break.
 						</p>
 						<p>Your pick stays until you change it. Press it again to take it back.</p>
 						<p>
-							A side that loses keeps its votes for next time, so everyone gets their way
-							eventually.
+							A side that loses banks its votes, and they count again next time, so
+							everyone gets their way eventually.
 						</p>
 					</div>
 				</div>
@@ -112,14 +91,26 @@ export function VotePanel({
 								)}
 							>
 								{yours ? `${cast[kind]} · yours` : picks(cast[kind])}
+								{bank[kind] > 0 && ` + ${bank[kind]} banked`}
 							</span>
 						</button>
 					)
 				})}
 			</div>
-			<p data-testid="vote-standing" className="text-side-muted text-[13px] text-pretty">
-				{standingLine(vote, clock)}
-			</p>
+			<div
+				data-testid="vote-standing"
+				aria-live="polite"
+				className="text-side-muted flex flex-col gap-1 text-[13px]"
+			>
+				<div className="flex flex-wrap items-baseline justify-between gap-x-2.5 text-[15px]">
+					<p className="text-side-text">
+						Next break:{' '}
+						<strong className="text-side-link font-semibold">{KIND_NAME[leader]}</strong>
+					</p>
+					<p>{mine ? `Your vote: ${KIND_NAME[mine]}` : 'You haven’t voted'}</p>
+				</div>
+				<p className="text-pretty">{standingReason(vote, clock.tally)}</p>
+			</div>
 		</section>
 	)
 }

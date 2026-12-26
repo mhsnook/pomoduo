@@ -62,22 +62,24 @@ module oneRecordTest {
   // Promise 1
 
   run theNextIntentionWaitsInStoppedWorkTest = intoStoppedWork
-    .expect(holdsAtRest and friendSees("you") == 0 and shows("you", Work, 2))
+    .expect(holdsAtRest and friendSees == 0 and shows("you", Work, 2))
     .then(tellsNothing("you"))
   /// A press that shows at once shows the line in the intention box, and it goes
   /// nowhere.
   run aBackToWorkOnItsWaySendsNothingTest = backToWorkWaits
     .expect(allHolds and not(picturesAgree)).then(tellsNothing("you"))
   run aFailedBackToWorkKeepsTheNextIntentionTest = lostBackToWork.expect(and {
-    holdsAtRest, friendSees("you") == 0, nextUp("you") == 1, cardFor("you", 1),
+    holdsAtRest, friendSees == 0, nextUp("you") == 1, cardFor("you", 1),
   })
   run theNextIntentionIsSentWhenWorkStartsTest = nextWorkStarts.expect(and {
-    holdsAtRest, friendSees("you") == 1, pomoOf("you", 2).line == 1,
+    holdsAtRest, friendSees == 1, pomoOf("you", 2).line == 1,
   })
+  run aFriendSeesNoLineInTheBreakTest = nextWorkStarts.then(does("you", skip))
+    .expect(holdsAtRest and friendSees == 0)
   run theNextIntentionStaysHereTest = nextIntentionTyped.expect(and {
-    holdsAtRest, friendSees("you") == 0,
+    holdsAtRest, friendSees == 0,
   })
-  run theNextIntentionCannotBeSentTest = nextIntentionTyped.then(tellsNothing("you"))
+  run theNextIntentionCannotBeSentTest = nextIntentionSent
 
   // Promises 4, 5 and 6
 
@@ -137,7 +139,7 @@ module oneRecordTest {
     holdsAtRest, pomoOf("you", 1).open, pomoOf("you", 1).finished == SaidFinished,
   })
   run aLateAnswerMovesNoLineTest = oneLineForTwo.then(answersTheFirst).expect(and {
-    holdsAtRest, pomoOf("you", 2).line == 1, friendSees("you") == 1,
+    holdsAtRest, pomoOf("you", 2).line == 1, friendSees == 1,
   })
   run pressingWithNoConnectionShowsForAMomentTest = pressWithNoConnection
     .expect(allHolds and not(picturesAgree)).then(isLost("you"))
@@ -150,7 +152,7 @@ module oneRecordTest {
     .expect(holdsAtRest and pomoOf("you", 2).line == 1).then(changesTheFirstLine)
     .expect(holdsAtRest and pomoOf("you", 2).line == 2)
   /// Answered for work that only the picture ran. The real one starts out answered.
-  run anAnswerWaitsForWorkThatNeverRanTest = answersWorkThatNeverRan.expect(and {
+  run anAnswerToWorkThatNeverRanStaysTest = answersWorkThatNeverRan.expect(and {
     holdsAtRest, pomoOf("you", 2) == { minutes: 0, open: true, line: 0, finished: SaidFinished },
   })
   /// The picture showed a pomo and a card, and both go when the connection is back.

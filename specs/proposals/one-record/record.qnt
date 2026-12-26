@@ -35,6 +35,9 @@ module record {
 
   pure def workRuns(rows: Rows): bool = rows.clock.phase == Work and rows.clock.running
 
+  /// What anyone else is shown of a member's intention: nothing unless work runs.
+  pure def lineSeen(rows: Rows, id: str): int = if (workRuns(rows)) rows.lines.get(id) else 0
+
   /// While work runs it has a row, with everyone here in it.
   pure def noted(rows: Rows): Rows =
     if (not(workRuns(rows))) rows

@@ -106,8 +106,8 @@ module scenarios {
     .then(answersFor("you", 1, SaidFinished, true)).then(typesNextIntention("you"))
   run cardIgnored = cardIsUp.then(aMinute).then(phaseEnds).then(aMinute)
   run cardAnsweredLater = cardIgnored.then(answersFor("you", 1, SaidFinished, false))
-  /// Nothing is to be told, so this cannot run.
-  run nextIntentionSent = nextIntentionTyped.then(tellsRoom("you"))
+  /// The page has nothing to tell the room, so it cannot.
+  run nextIntentionSent = nextIntentionTyped.then(tellsNothing("you"))
   run newIntentionInNextWork = cardIgnored.then(typesIntention("you"))
   run jumpBackAndOn = cardIsUp.then(does("you", nudge(-1))).then(aMinute).then(phaseEnds)
 
@@ -187,6 +187,7 @@ module scenarios {
   val allHolds = and {
     quietMeansSame, picturesDoNotRipple, quietComes, friendSeesIntentionOnly,
     noWorkLost, everyMinuteCounted, filedStaysFiled, answersArePressed,
+    reloadShowsTheSame,
   }
   /// And everything has arrived, so that those about a quiet device say something.
   val holdsAtRest = and {
@@ -197,7 +198,7 @@ module scenarios {
   val aFriendSeesTheNextIntention = not(friendSeesIntentionOnly)
   val anAnswerIsNotWhatWasPressed = not(answersArePressed)
   val aFiledPomoIsGone = not(filedStaysFiled)
-  // These are for when both settings show the same
+  // These are for when both settings show the same, or for the one that waits
   val picturesAgree = DEVICES.forall(id => pictureOf(id, false) == pictureOf(id, true))
   def shows(id: str, phase: Phase, work: int): bool = SETTINGS.forall(o => and {
     pictureOf(id, o).clock.phase == phase, pictureOf(id, o).work == work,
@@ -211,6 +212,7 @@ module scenarios {
   def cardFor(id: str, work: int): bool = SETTINGS.forall(o =>
     cardShows(id, o) and pictureOf(id, o).work == work)
   def noCard(id: str): bool = SETTINGS.forall(o => not(cardShows(id, o)))
-  def friendSees(id: str): int = worlds.get(false).rows.lines.get(id)
+  /// The line of "you" as the friend's page shows it.
+  val friendSees = lineSeen(pictureOf("friend", false), "you")
   def nextUp(id: str): int = lineFor(deviceOf(id, false).notes, pictureOf(id, false).work + 1)
 }

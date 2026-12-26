@@ -30,8 +30,8 @@ module pomoduo {
   var fault: Fault
 
   /// For checking only. The minutes each work phase ran, and those each person was
-  /// connected for; what they last pressed on each pomo; the lines typed for work
-  /// that has not run; and the pomos that a quiet device has shown as over.
+  /// connected for; what they last pressed on each pomo; the lines that no work has
+  /// begun with yet; and the pomos that a quiet device has shown as over.
   type Truth = {
     ran: int -> int,
     connected: str -> (int -> int),
@@ -62,8 +62,7 @@ module pomoduo {
       ...seen,
       drafts: DEVICES.fold(seen.drafts, (drafts, id) => {
         val world = now.get(false)
-        if (not(workRuns(world.rows))) drafts
-        else drafts.exclude(Set(lineFor(world.devices.get(id).notes, world.rows.work)))
+        drafts.exclude(world.rows.works.keys().map(n => lineFor(world.devices.get(id).notes, n)))
       }),
       filed: DEVICES.mapBy(id => {
         val device = now.get(false).devices.get(id)
@@ -149,8 +148,7 @@ module pomoduo {
     {
       val line = spent.lines + 1
       moves(SETTINGS.mapBy(o => types(worlds.get(o), id, work, line)),
-        { ...spent, lines: line }, if (worlds.get(false).rows.works.keys().contains(work)) truth
-        else { ...truth, drafts: truth.drafts.union(Set(line)) })
+        { ...spent, lines: line }, { ...truth, drafts: truth.drafts.union(Set(line)) })
     },
   }
   action answersFor(id: str, work: int, answer: Finished, onCard: bool): bool = all {
@@ -248,7 +246,7 @@ module pomoduo {
     }
   }
 
-  // Properties
+  // Properties, of which docs/architecture.md has the promises
 
   def inBoth(holds: (World, bool) => bool): bool =
     SETTINGS.forall(o => holds(worlds.get(o), o))
@@ -270,11 +268,21 @@ module pomoduo {
     })
   })
 
+  temporal fair(happening: bool): bool = weakFair(happening, worlds)
+  /// The same without the order of deliveries: however they fall, if each kind
+  /// goes on happening while it can, every device is quiet in the end.
+  temporal comesToRest = and {
+    fair(roomWakesUp), DEVICES.forall(id => and {
+      fair(roomAnswers(id)), fair(rowArrives(id)),
+      fair(connectionComesBack(id)), fair(opensPage(id)),
+    }),
+  } implies eventually(always(DEVICES.forall(id => isQuietIn(id, false))))
+
   /// The room, the notes and the messages are the same whether or not a press shows
   /// at once.
   val picturesDoNotRipple = worlds.get(false) == worlds.get(true)
 
-  /// Promise 1: the room never has a line typed for work that has not begun.
+  /// Promise 1: the room never has a line that no work has begun with.
   val friendSeesIntentionOnly = inBoth((w, _) =>
     DEVICES.forall(id => not(truth.drafts.contains(w.rows.lines.get(id)))))
 

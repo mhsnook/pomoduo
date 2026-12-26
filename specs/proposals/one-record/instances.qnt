@@ -36,6 +36,25 @@ module smallAlone {
   import world.* from "./world"
   import pomoduo(
     DEVICES = Set("you"), LENGTHS = { work: 1, rest: 1 },
-    BUDGET = { minutes: 3, presses: 2, lines: 1, answers: 1, troubles: 1 }
+    BUDGET = { minutes: 2, presses: 2, lines: 1, answers: 1, troubles: 1 }
+  ).* from "./pomoduo"
+}
+
+/// Smaller again, for what comes in the end rather than what always holds.
+module tiny {
+  import clock.* from "../../clock"
+  import world.* from "./world"
+  import pomoduo(
+    DEVICES = Set("you"), LENGTHS = { work: 1, rest: 1 },
+    BUDGET = { minutes: 1, presses: 1, lines: 1, answers: 0, troubles: 1 }
+  ).* from "./pomoduo"
+}
+
+module tinyTogether {
+  import clock.* from "../../clock"
+  import world.* from "./world"
+  import pomoduo(
+    DEVICES = Set("you", "friend"), LENGTHS = { work: 1, rest: 1 },
+    BUDGET = { minutes: 1, presses: 1, lines: 0, answers: 0, troubles: 1 }
   ).* from "./pomoduo"
 }

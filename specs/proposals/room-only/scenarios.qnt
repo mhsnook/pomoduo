@@ -2,18 +2,16 @@
 /// the new ones this machine needs. `roomOnlyTest.qnt` says what each comes to.
 ///
 /// `pageRollsOver` no longer exists, and is left out wherever it was.
-/// `answersOutOfOrder` is only a path for the mistake that brings it back.
+/// `answersOutOfOrder` is gone with `answerOvertakes`.
 module roomOnlyScenarios {
   import clock.* from "../../clock"
   import ledger.* from "../../ledger"
   import roomOnlyDevice.* from "./device"
   import roomOnlyFaults.* from "./faults"
 
-  const MISTAKE: Fault
-
   import roomOnlyPomoduo(
     DEVICES = Set("you", "friend"), OTHERS = Set(), LENGTHS = { work: 2, rest: 1 },
-    TAKING_TURNS = false, FAULT = MISTAKE,
+    TAKING_TURNS = false,
     BUDGET = { minutes: 20, presses: 20, lines: 20, answers: 20, troubles: 20 }
   ).* from "./pomoduo"
 
@@ -79,11 +77,11 @@ module roomOnlyScenarios {
   run intoStoppedWork = cardIsUp.then(typesNextIntention("you"))
     .then(does("you", pause)).then(does("you", stretch(-1))).then(tellsIntention("you"))
 
-  /// A next intention typed, and "Back to work" is lost. As built something then
-  /// goes to the room. Here nothing does, so the path ends a step sooner.
+  /// A next intention typed, and "Back to work" is lost.
   run lostBackToWork = cardIsUp.then(typesNextIntention("you"))
     .then(press("you", skip)).then(requestFails("you"))
-  run lostBackToWorkSent = lostBackToWork.then(tellsIntention("you"))
+  /// As built the line then goes to the room. Here that step cannot run.
+  run lostBackToWorkSent = lostBackToWork.then(tellsIntention("you").fail())
 
   /// The page closed in work and opened in the break, and someone jumps back.
   run jumpBackAfterReload = init.then(does("you", start)).then(minutePasses)
@@ -122,13 +120,6 @@ module roomOnlyScenarios {
     .then(regainsConnection("you")).then(rowArrives("you")).then(rowArrives("you"))
     .then(minutePasses)
 
-  /// Two quick presses, and the answer to the second passes the row of the first.
-  run answersOutOfOrder = init
-    .then(press("you", start)).then(press("you", skip))
-    .then(roomAnswers("you")).then(roomAnswers("you"))
-    .then(answerOvertakesFor("you", 2))
-    .then(bothHear).then(bothHear)
-
   /// The page reloads in a break with the card up, and cannot reach the room.
   run reloadWithNoConnection = cardIsUp.then(closesPage("you"))
     .then(losesConnection("you")).then(opensPage("you"))
@@ -146,8 +137,8 @@ module roomOnlyScenarios {
   /// The card is up and a line is typed under "Next up".
   run nextIntentionTyped = cardIsUp.then(typesNextIntention("you"))
 
-  /// And something goes to the room. As built nothing does, and this cannot run.
-  run nextIntentionSent = nextIntentionTyped.then(tellsIntention("you"))
+  /// And nothing goes to the room, because that step cannot run.
+  run nextIntentionSent = nextIntentionTyped.then(tellsIntention("you").fail())
 
   /// The next work begins with a new intention.
   run newIntentionInNextWork = cardIgnored.then(typesIntention("you"))
@@ -185,6 +176,21 @@ module roomOnlyScenarios {
     .then(roomAnswers("you")).then(roomAnswers("you"))
     .then(bothHear).then(bothHear).then(tellsIntention("you"))
 
+  // With a mistake from `faults.qnt`
+
+  /// The card is left alone until work is on again, as in `cardIgnored`.
+  run cardIgnoredByMistake = initWith(RolloverIsNotTold)
+    .then(does("you", start)).then(minutePasses).then(does("you", skip))
+    .then(minutePasses).then(phaseEnds).then(minutePasses)
+
+  /// "Skip to break" pressed twice, with the second answer first.
+  run skipsOutOfOrder = initWith(AnswerBringsItsRow)
+    .then(does("you", start)).then(minutePasses)
+    .then(press("you", skip)).then(press("you", skip))
+    .then(roomAnswers("you")).then(roomAnswers("you"))
+    .then(answerOvertakesFor("you", 3))
+    .then(bothHear).then(bothHear).then(minutePasses)
+
   // What a run comes to, for the tests to expect.
 
   val promise3Holds = and {
@@ -201,6 +207,7 @@ module roomOnlyScenarios {
   val aFiledPomoIsGone = not(filedStaysFiled)
   val theCardIsGone = not(cardNeedsNoRoom)
 
+  def deviceOf(id: str): Device = devices.get(id)
   def ledgerOf(id: str): int -> Pomo = devices.get(id).ledger.pomos
   def nextIntentionOf(id: str): int = devices.get(id).ledger.nextIntention
 }

@@ -3,4 +3,5 @@
 set -eu
 cd "$(dirname "$0")"
 
-quint test roomOnlyTest.qnt --main roomOnlyTest --seed 1
+# The default backend takes twice as long over these.
+quint test roomOnlyTest.qnt --main roomOnlyTest --seed 1 --backend typescript

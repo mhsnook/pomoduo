@@ -35,7 +35,6 @@ module roomOnlyPomoduo {
   /// Whether everyone waits to press until what came before has arrived. No press
   /// then crosses another change, or a phase that is ending.
   const TAKING_TURNS: bool
-  const FAULT: Fault
   const BUDGET: Budget
 
   /// For checking only, about one device: the minutes each work phase ran while
@@ -49,6 +48,8 @@ module roomOnlyPomoduo {
   /// What has happened so far. The next press, and the next line, take their
   /// number from here.
   var spent: Budget
+  /// The mistake this run has in it. It never changes.
+  var fault: Fault
 
   // Steps
 
@@ -56,7 +57,7 @@ module roomOnlyPomoduo {
   /// to every page that has joined, and wait for one that has lost its socket.
   action moves(newRoom: Room, newDevices: str -> Device, rows: List[Row], newSpent: Budget): bool = {
     val now = DEVICES.mapBy(id => {
-      val device = spoiled(devices.get(id), newDevices.get(id), FAULT)
+      val device = newDevices.get(id)
       if (device.page == Live) { ...device, inbox: device.inbox.concat(rows) } else device
     })
     val working = newRoom.row.clock.phase == Work and newRoom.row.clock.running
@@ -75,6 +76,7 @@ module roomOnlyPomoduo {
         }
       }),
       spent' = newSpent,
+      fault' = fault,
     }
   }
 
@@ -82,7 +84,8 @@ module roomOnlyPomoduo {
     moves(room, devices.put(id, device), [], newSpent)
 
   /// Everyone is here, with the page open and nothing pressed yet.
-  action init = {
+  action init = initWith(NoFault)
+  action initWith(mistake: Fault): bool = {
     val everyone = DEVICES.union(OTHERS)
     val start = everyone.fold(newRoom(everyone, LENGTHS), (r, id) =>
       roomHearsIntention(roomOpens(r, id), id, 0))
@@ -92,6 +95,7 @@ module roomOnlyPomoduo {
         { ...joins(newDevice(LENGTHS, false), start.row), owes: false }),
       truths' = DEVICES.mapBy(_ => { ran: Map(), drafts: Set(), filed: Set() }),
       spent' = { minutes: 0, presses: 0, lines: 0, answers: 0, troubles: 0 },
+      fault' = mistake,
     }
   }
 
@@ -180,8 +184,12 @@ module roomOnlyPomoduo {
       {
         val row = device.inbox.head()
         val rest = { ...device, inbox: device.inbox.tail() }
-        val passed = FAULT == AnswerCarriesItsRow and row.revision <= device.row.revision
-        deviceMoves(id, if (passed) rest else receives(rest, row), spent)
+        val after =
+          if (fault == AnswerBringsItsRow and row.revision <= device.row.revision) rest
+          else if (fault == RolloverIsNotTold and row.command.does == Rollover)
+            { ...rest, row: row }
+          else receives(rest, row)
+        deviceMoves(id, after, spent)
       }
     }
   }
@@ -192,7 +200,7 @@ module roomOnlyPomoduo {
     val device = devices.get(id)
     val made = device.inbox.select(row => row.press == press)
     all {
-      FAULT == AnswerCarriesItsRow,
+      fault == AnswerBringsItsRow,
       device.online,
       made != [],
       deviceMoves(id, receives(device, made.head()), spent),
@@ -217,7 +225,7 @@ module roomOnlyPomoduo {
       device.online implies isSettled(id),
       device.requests == [],
       moves(
-        if (device.online) roomHearsIntention(room, id, lineSent(device, FAULT)) else room,
+        if (device.online) roomHearsIntention(room, id, device.ledger.intention) else room,
         devices.put(id, { ...device, owes: false }), [], spent),
     }
   }
@@ -299,6 +307,7 @@ module roomOnlyPomoduo {
             1 + (if (truth.ran.keys().contains(room.work)) truth.ran.get(room.work) else 0)) }
         }),
         spent' = { ...spent, minutes: spent.minutes + 1 },
+        fault' = fault,
       }
     }
   }

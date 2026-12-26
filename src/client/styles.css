@@ -112,6 +112,11 @@
 	--color-on-call-ink: #0d241d;
 	--color-on-call-ground: #17332c;
 	--color-on-call-title: #8fe4c8;
+
+	/* How well a pomo stayed on task, wherever it shows. */
+	--color-fully: #3f9bd8;
+	--color-mostly: #b9903a;
+	--color-barely: #c9507e;
 }
 
 * {

@@ -1,4 +1,4 @@
-/** The review and edit dialogs for a pomo, lifted from pomodance. */
+/** The edit dialog for a pomo, lifted from pomodance. */
 import { useState } from 'react'
 
 import {
@@ -8,69 +8,13 @@ import {
 	type Pomo,
 	type PomoDraft,
 } from '../lib/ledger'
-import { fmtTime, workedMinutes } from './time'
 import { Modal, SettingInput } from './ui'
 
-export function ReviewDialog({
-	pomo,
-	onDismiss,
-	onNote,
-	onAnswer,
-}: {
-	pomo: Pomo
-	onDismiss: () => void
-	onNote: (note: string) => void
-	onAnswer: (finished: boolean) => void
-}) {
-	return (
-		<Modal testId="review-dialog" onDismiss={onDismiss}>
-			<form
-				onSubmit={(e) => {
-					e.preventDefault()
-					onAnswer(false)
-				}}
-				className="flex flex-col gap-4"
-			>
-				<h2 className="font-display text-2xl">
-					Pomo done: {workedMinutes(pomo)}m, started {fmtTime(pomo.start)}
-				</h2>
-				<p className="text-sm opacity-75">
-					{pomo.intention
-						? `Your task was “${pomo.intention}”. Did you finish?`
-						: 'No task was set. Did you finish what you were doing?'}
-				</p>
-				<textarea
-					data-testid="review-note"
-					autoFocus
-					value={pomo.note}
-					onChange={(e) => onNote(e.target.value)}
-					rows={3}
-					placeholder="- a bullet or two of markdown"
-					className="textarea w-full font-mono text-sm"
-				/>
-				<div className="modal-action">
-					<button
-						type="button"
-						data-testid="review-done"
-						className="btn btn-outline"
-						onClick={() => onAnswer(true)}
-					>
-						Finished
-					</button>
-					<button type="submit" data-testid="review-keep" className="btn btn-primary">
-						Still going
-					</button>
-				</div>
-			</form>
-		</Modal>
-	)
-}
-
-const FINISHED_CHOICES: [label: string, answer: boolean][] = [
+export const FINISHED_CHOICES: [label: string, answer: boolean][] = [
 	['Finished', true],
 	['Still going', false],
 ]
-const ON_TASK_CHOICES: [label: string, answer: OnTask][] = [
+export const ON_TASK_CHOICES: [label: string, answer: OnTask][] = [
 	['Barely', 'barely'],
 	['Mostly', 'mostly'],
 	['Fully', 'fully'],
@@ -114,12 +58,15 @@ function AnswerSelect<Answer>({
 export function EditPomoDialog({
 	pomo,
 	otherInProgress,
+	focusNote,
 	onSave,
 	onDelete,
 	onDismiss,
 }: {
 	pomo: Pomo
 	otherInProgress: boolean
+	/** Whether to start in the note, which is what the card opens this for. */
+	focusNote: boolean
 	onSave: (draft: PomoDraft) => void
 	onDelete: () => void
 	onDismiss: () => void
@@ -166,6 +113,7 @@ export function EditPomoDialog({
 				<textarea
 					id="edit-note"
 					data-testid="edit-note"
+					autoFocus={focusNote}
 					value={draft.note}
 					onChange={(e) => set({ note: e.target.value })}
 					rows={3}

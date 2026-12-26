@@ -426,6 +426,6 @@ the phase changes is dropped.
 
 The "How'd it go?" card is not a dialog. It sits in the main column where the
 intention box sits in work, and nothing waits for it. Its note button opens
-the editing dialog for the pomo it is asking about. Until the card is built, a
-review dialog stands in for it, after the switch in the order above. It shows in
-the break for a pomo that is not answered, until it is dismissed.
+the editing dialog for the pomo it is asking about. When work starts, other than by a
+jump back, while someone is typing in "Next up", the intention box takes the
+focus and the typing carries on there.

@@ -386,6 +386,7 @@ export function saveEdit(
 	return {
 		...ledger,
 		pomos: replacePomo(ledger.pomos, edited).sort(byStart),
+		intention: edited.end === null ? edited.intention : ledger.intention,
 		nextIntention: cardAnswered
 			? nextIntentionAfter(edited, ledger.nextIntention)
 			: ledger.nextIntention,
@@ -427,10 +428,19 @@ function leaveWork(ledger: LedgerState, jumpedBack: boolean, now: number): Ledge
 	}
 }
 
-/** Work starts after a break: the next intention becomes the intention. */
+/**
+ * Work starts after a break: the next intention becomes the intention. A pomo
+ * reopened by hand in the break carries on instead, and the line waits for the
+ * break after it.
+ */
 function startNextWork(ledger: LedgerState): LedgerState {
 	const { askingId, nextIntention } = ledger
 	const lastAskedId = askingId ?? ledger.lastAskedId
+	const open = openPomo(ledger.pomos)
+	if (open) {
+		const waiting = nextIntention === open.intention ? '' : nextIntention
+		return { ...ledger, askingId: null, lastAskedId, nextIntention: waiting }
+	}
 	const next = { ...ledger, askingId: null, lastAskedId, nextIntention: '' }
 	if (askingId === null) return next
 	const finished = ledger.pomos.find((p) => p.id === askingId)?.finished
@@ -515,7 +525,12 @@ export function afterJoin(
 			: pauseWork(open, Math.min(now, changedAt))
 		// the ledger files under the day of the pomo it carries on; the 4am
 		// question moves it on from there
-		return { ...next, pomos: replacePomo(next.pomos, caughtUp), day: open.day }
+		return {
+			...next,
+			pomos: replacePomo(next.pomos, caughtUp),
+			day: open.day,
+			intention: open.intention,
+		}
 	}
 	if (clock.phase !== 'work' || !running) return next
 	return { ...next, pomos: [...next.pomos, newPomo({ ...next, id, now, running })] }

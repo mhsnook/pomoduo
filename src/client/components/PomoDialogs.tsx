@@ -58,12 +58,15 @@ function AnswerSelect<Answer>({
 export function EditPomoDialog({
 	pomo,
 	otherInProgress,
+	focusNote,
 	onSave,
 	onDelete,
 	onDismiss,
 }: {
 	pomo: Pomo
 	otherInProgress: boolean
+	/** Whether to start in the note, which is what the card opens this for. */
+	focusNote: boolean
 	onSave: (draft: PomoDraft) => void
 	onDelete: () => void
 	onDismiss: () => void
@@ -110,6 +113,7 @@ export function EditPomoDialog({
 				<textarea
 					id="edit-note"
 					data-testid="edit-note"
+					autoFocus={focusNote}
 					value={draft.note}
 					onChange={(e) => set({ note: e.target.value })}
 					rows={3}

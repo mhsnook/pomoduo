@@ -41,7 +41,7 @@ function Question<Answer extends string | boolean>({
 							className={cn(
 								'min-h-11 flex-1 cursor-pointer rounded-[9px] border px-1.5 text-[15px] font-medium',
 								pressed
-									? cn('border-transparent text-black', colourOf(answer))
+									? `border-transparent text-black ${colourOf(answer)}`
 									: 'border-side-edge',
 							)}
 						>
@@ -89,7 +89,7 @@ export function ReviewCard({
 				</h2>
 				<p
 					data-testid="review-task"
-					className="text-side-text min-w-0 flex-1 text-[15px] wrap-anywhere"
+					className="text-side-text min-w-0 flex-1 basis-48 text-[15px] wrap-anywhere"
 				>
 					{pomo.intention || <i>no task was set</i>}
 				</p>

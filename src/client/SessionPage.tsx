@@ -798,6 +798,7 @@ function Session({
 				<EditPomoDialog
 					pomo={editing}
 					otherInProgress={current !== null && current.id !== editing.id}
+					focusNote={editing.id === askingId}
 					onDismiss={() => setEditing(null)}
 					onSave={(draft) => {
 						setLedger((l) => saveEdit(l, editing, draft))

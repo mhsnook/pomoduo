@@ -447,6 +447,83 @@ describe('afterClockChange', () => {
 	})
 })
 
+describe('the work day when a pomo opens', () => {
+	const at = (day: number, hour: number, minute = 0) =>
+		new Date(2026, 10, day, hour, minute).getTime()
+	const friday = '2026-11-27'
+	const saturday = '2026-11-28'
+	const lastNight = pomoAt(at(27, 22), WORK_MS)
+	const stillUp = pomoAt(at(28, 2), WORK_MS)
+	/** A tab open since Friday, with work stopped. */
+	const openTab = (now: number, ...pomos: Pomo[]): Moment => ({
+		clock: freshClock(),
+		now,
+		ledger: { ...empty, pomos },
+	})
+
+	it('is the new day, with no question, once the last pomo is long past', () => {
+		const { ledger } = play(openTab(at(28, 9), lastNight), [0, start])
+		expect(ledger).toMatchObject({ day: saturday, askDay: false, intention: 'ship it' })
+		expect(ledger.pomos[0]).toBe(lastNight)
+		expect(ledger.pomos[1]).toMatchObject({ day: saturday, intention: 'ship it' })
+		expect(pomoNumberOf(ledger.pomos, ledger.day)).toBe(1)
+	})
+
+	it('is the day being worked on, with the question, soon after the last pomo', () => {
+		const { ledger } = play(openTab(at(28, 4, 30), stillUp), [0, start])
+		expect(ledger).toMatchObject({ day: friday, askDay: true })
+		expect(ledger.pomos.map((p) => p.day)).toEqual([friday, friday])
+	})
+
+	it('does not change before 4am, however long the gap', () => {
+		const { ledger } = play(openTab(at(28, 3, 59), lastNight), [0, start])
+		expect(ledger).toMatchObject({ day: friday, askDay: false })
+		expect(ledger.pomos[1].day).toBe(friday)
+	})
+
+	it('is today for the first pomo ever, in a tab left open since yesterday', () => {
+		const { ledger } = play(openTab(at(28, 9)), [0, start])
+		expect(ledger).toMatchObject({ day: saturday, askDay: false })
+		expect(ledger.pomos[0].day).toBe(saturday)
+	})
+
+	it('drops a question nobody answered once the new day starts', () => {
+		const asked = play(openTab(at(28, 4, 30), stillUp), [0, start], [25, rollover])
+		const { ledger } = play(asked, [1, pause], [5 * 60, skip])
+		expect(ledger).toMatchObject({ day: saturday, askDay: false })
+		expect(ledger.pomos.map((p) => p.day)).toEqual([friday, friday, saturday])
+	})
+
+	it('starts the new day from a break, on the line under "Next up"', () => {
+		const night = play(openTab(at(27, 22)), [0, start], [25, rollover], [1, pause])
+		const typed = doing(night, (l) => typeNextIntention(l, 'write docs'))
+		const morningAfter = play(typed, [10 * 60, skip])
+		expect(morningAfter.ledger).toMatchObject({
+			day: saturday,
+			intention: 'write docs',
+			nextIntention: '',
+			askingId: null,
+		})
+		expect(morningAfter.ledger.pomos[0]).toBe(night.ledger.pomos[0])
+
+		const backInBreak = play(morningAfter, [0.2, jump(-1)])
+		expect(backInBreak.ledger).toMatchObject({ day: saturday, askingId: null })
+		expect(backInBreak.ledger.pomos).toEqual(night.ledger.pomos)
+	})
+
+	it.each([
+		['the new day, with no question,', at(28, 9), lastNight, saturday, false],
+		['the day being worked on, with the question,', at(28, 4, 30), stillUp, friday, true],
+	])('is %s on joining too', (_which, now, pomo, day, askDay) => {
+		const { clock } = play(openTab(now), [0, start])
+		const { ledger } = openTab(now, pomo)
+		const joined = afterJoin(ledger, { clock, changedAt: now }, { now, id: 'joined' })
+		expect(joined).toMatchObject({ day, askDay })
+		expect(joined.pomos[0]).toBe(pomo)
+		expect(joined.pomos[1]).toMatchObject({ id: 'joined', day })
+	})
+})
+
 describe('the answers', () => {
 	const press = (...steps: ((l: LedgerState) => LedgerState)[]) =>
 		askedPomo(doing(inFirstBreak, ...steps).ledger)!
@@ -805,6 +882,64 @@ describe('saving the edit form', () => {
 		expect(finished.nextIntention).toBe('')
 	})
 
+	const reopenFirst = (l: LedgerState) =>
+		saveEdit(l, l.pomos[0], { ...draftOf(l.pomos[0]), end: '' })
+
+	it('puts a pomo’s intention in the box when it is reopened', () => {
+		const older = pomoAt(T - 60 * MIN, WORK_MS, { intention: 'write docs' })
+		const { ledger } = doing(
+			{ ...morning, ledger: { ...empty, pomos: [older] } },
+			reopenFirst,
+		)
+		expect(openPomo(ledger.pomos)?.id).toBe(older.id)
+		expect(ledger.intention).toBe('write docs')
+	})
+
+	it('moves the box with the open pomo’s intention, and for no closed one', () => {
+		const { ledger } = play(inFirstBreak, [5, rollover])
+		const [closed, open] = ledger.pomos
+		const renamed = (p: Pomo) => ({ ...draftOf(p), intention: 'write docs' })
+		expect(saveEdit(ledger, open, renamed(open)).intention).toBe('write docs')
+		expect(saveEdit(ledger, closed, renamed(closed)).intention).toBe('ship it')
+	})
+
+	it('leaves the intention as it was when the open pomo is closed by hand', () => {
+		const { ledger, now } = play(morning, [0, start], [10, pause])
+		const [open] = ledger.pomos
+		const draft = {
+			...draftOf(open),
+			intention: 'write docs',
+			end: toLocalInput(new Date(now).toISOString()),
+		}
+		const saved = saveEdit(ledger, open, draft)
+		expect(saved.pomos[0]).toMatchObject({ intention: 'write docs' })
+		expect(openPomo(saved.pomos)).toBeNull()
+		expect(saved.intention).toBe('ship it')
+	})
+
+	it('carries a pomo reopened in a break into work with its own intention', () => {
+		const reopened = doing(
+			inFirstBreak,
+			(l) => typeNextIntention(l, 'write docs'),
+			(l) => pressFinished(l, true),
+			reopenFirst,
+		)
+		const working = play(reopened, [5, rollover])
+		expect(working.ledger.pomos).toHaveLength(1)
+		expect(openPomo(working.ledger.pomos)?.intention).toBe('ship it')
+		expect(working.ledger).toMatchObject({
+			intention: 'ship it',
+			nextIntention: 'write docs',
+		})
+		const { ledger } = play(working, [25, rollover], [5, rollover])
+		expect(ledger.intention).toBe('write docs')
+	})
+
+	it('drops a filled-in "Next up" when the reopened pomo carries on into work', () => {
+		const reopened = doing(inFirstBreak, (l) => pressFinished(l, false), reopenFirst)
+		expect(play(reopened, [5, rollover]).ledger.nextIntention).toBe('')
+	})
+
 	it('leaves "Next up" alone for any other pomo, or when that answer did not change', () => {
 		const { ledger } = inFirstBreak
 		const notAsked = { ...ledger, askingId: null }
@@ -859,6 +994,11 @@ describe('afterJoin', () => {
 	it('files under the day of the pomo it carries on', () => {
 		const newDay = doing(working, (l) => ({ ...l, day: '2026-11-28' }))
 		expect(joining(newDay, 1).ledger.day).toBe(today)
+	})
+
+	it('puts the intention of the pomo it carries on back in the box', () => {
+		const newDay = doing(working, (l) => ({ ...l, day: '2026-11-28', intention: '' }))
+		expect(joining(newDay, 1).ledger.intention).toBe('ship it')
 	})
 
 	it('closes a pomo whose work phase is over at its full length, and asks about nothing', () => {
@@ -1022,6 +1162,8 @@ describe('every pomo that ran a minute or more is in the ledger exactly once', (
 				expect(ids).toEqual(expect.arrayContaining(ranAMinute.map((p) => p.id)))
 				expect(new Set(ids).size).toBe(ids.length)
 				expect(to.ledger.pomos.filter((p) => p.end === null).length).toBeLessThan(2)
+				const { intention } = to.ledger
+				expect(openPomo(to.ledger.pomos)?.intention ?? intention).toBe(intention)
 				expect(ids).toEqual(reopens(from, to, command) ? idsOf(from) : ids)
 				walk(to, depth - 1)
 			}

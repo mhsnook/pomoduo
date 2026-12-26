@@ -413,6 +413,9 @@ It holds a draft and the pomo as it was when the dialog opened (`editing`).
 | Delete | The pomo was closed when the dialog opened                                                                     | Takes it out of the ledger.                                                                        |
 | Cancel | none                                                                                                           | Nothing.                                                                                           |
 
+Reopening a pomo, or renaming the open one, moves the intention with it.
+Closing one leaves the intention as it was.
+
 Times changed by hand drop the worked time, and the pomo counts from start to
 end from then on.
 
@@ -427,7 +430,8 @@ device so a reload keeps them:
   break asked about, for a jump back out of the work that follows.
 
 All three belong to the saved work day, as the intention does: a visit that
-starts a new day starts without any of them. A line typed on the front page
+starts a new day starts without any of them. A day that starts mid-visit is
+under [The work day](#the-work-day). A line typed on the front page
 starts fresh too. It becomes the intention, and nothing is being asked about.
 With that line left blank the visit joins as any other does.
 
@@ -452,13 +456,16 @@ behind nothing.
   asked about, does to the next intention what pressing that answer does.
 - A break that asks about no pomo leaves the last pomo asked about as it was.
 - A jump back into work with no pomo to reopen changes neither intention.
+- A pomo reopened by hand in a break is still open when work starts, and carries
+  on. The intention stays that pomo's. The next intention waits for the break
+  after it, or is emptied if it is that pomo's intention.
 - A break turns to work whether the clock runs or not, so the next intention
   becomes the intention, and reaches the room, on a cross into stopped work.
 - Typing in the intention box changes the intention and the open pomo's
   together. The edit dialog changes only the pomo's.
 
-When a break turns to work with a pomo being asked about, the intention
-becomes:
+When a break turns to work with a pomo being asked about and none open, the
+intention becomes:
 
 ```mermaid
 flowchart TD
@@ -481,8 +488,11 @@ Invariants:
   pomo being asked about rather than making a second.
   `src/client/lib/ledger.test.ts` walks every run of four commands. What the
   ledger is not told of is under [promise 3](#promises-and-where-they-are-kept).
+- `intentionIsOpenPomos`: while a pomo is open, the intention is that pomo's
+  intention, however the pomo came to be open.
 - `intentionHoldsInBreak`: no step changes the intention while the clock stays
-  in a break.
+  in a break. The one exception is a pomo reopened by hand, whose intention
+  becomes the intention.
 - `privateStaysHere`: no request to the room has an answer, a note or a next
   intention in it. `connection.ts` sends a name and an intention, a pick, a
   place on the call, a video's length, and commands.
@@ -552,7 +562,7 @@ from the room arrives, on the latest ledger:
 
 | The clock is                         | The ledger holds                | Then                                                                                                                                                               |
 | ------------------------------------ | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| in the work phase a pomo is open for | that open pomo                  | It carries on, with its worked time caught up.                                                                                                                     |
+| in the work phase a pomo is open for | that open pomo                  | It carries on, with its worked time caught up, and the intention is its own.                                                                                       |
 | past that work phase                 | an open pomo a closed tab left  | It closes at the earlier of now and its full length, not answered. No card shows for it, no pomo is being asked about, and the last pomo asked about is forgotten. |
 | in a break                           | a closed pomo being asked about | The card comes back with its answers and the next intention.                                                                                                       |
 | in work, running or stopped          | a closed pomo being asked about | Work started while the device was gone: the intention is set as above, once.                                                                                       |
@@ -570,25 +580,32 @@ presses start, once.
 
 ### The work day
 
-`day` is the work day the ledger files under, and `askDay` is whether the day
-question is up. A work day turns over at 4am, by the device's own time.
+Each pomo is filed under a work day, which rolls over at 4am by the device's own
+time. The ledger holds the day being worked on (`day`), saved on the device, and
+whether the day question is up (`askDay`). The day is worked out when a visit
+starts and again whenever a pomo opens, by a press or on joining, so a tab left
+open overnight files the morning's pomos under the new day:
 
-| When                                                                                  | `day`           | `askDay`                           |
-| ------------------------------------------------------------------------------------- | --------------- | ---------------------------------- |
-| A visit starts, and the saved day's last pomo ended under three hours ago             | the saved day   | false                              |
-| A visit starts otherwise                                                              | today           | false                              |
-| Joining carries on an open pomo                                                       | that pomo's day | as it was                          |
-| A pomo opens on a clock change, past 4am and within three hours of the day's last one | as it was       | true                               |
-| "Still …"                                                                             | as it was       | false                              |
-| "Switch to …"                                                                         | today           | false, and the open pomo moves too |
+| When a pomo opens, the day being worked on is                             | The pomo and the ledger take | The day question |
+| ------------------------------------------------------------------------- | ---------------------------- | ---------------- |
+| today's                                                                   | that day                     | not asked        |
+| an earlier one, and its last pomo ended less than three hours ago         | that day                     | asked            |
+| an earlier one, and its last pomo is longer ago than that, or it has none | today's                      | not asked        |
 
-The question comes back with each pomo that opens this way until the day is
-switched. A pomo that opens on joining does not ask it.
-
+- The answer "switch" moves the ledger and the open pomo to today's day. No
+  other pomo moves.
+- A pomo that is carried on, resumed or reopened keeps its day.
+- 4am passing changes nothing by itself. Until a pomo opens, the side column
+  shows the earlier day and its count.
+- Decided: a reload on a new day blanks the intention, and a tab left open
+  across the day keeps it, because it may have been typed that morning. A next
+  intention that becomes the intention is kept the same way. So after a card
+  nobody answered, with no next intention typed, the first pomo of the new day
+  opens with the earlier day's intention.
+- No pomo is being asked about by the time a pomo opens, and a jump back never
+  asks about one from an earlier day.
 - `dayIsCurrent`: a pomo that opens more than three hours after the last one is
-  filed under today. **Not kept** by a page left open overnight. Only a new
-  visit works the day out again, so the next morning's first pomo is filed under
-  yesterday, and no question shows.
+  filed under today.
 
 ## Keeping devices in step
 
@@ -722,10 +739,6 @@ running, the players stay mounted at their own size below the views, and the
 side column keeps the time left, the call, the vote and today's pomos. A phase
 change leaves History open. "＋ set your task" in the roster closes it.
 
-It shows when `historyOpen` is set and "Show your history" is on. That setting
-turns off the button and today's list too. Turned off with History open, and on
-again, it comes back open.
-
 ### A small screen
 
 Below 1024 px the two columns become one, down to 360 px
@@ -802,7 +815,6 @@ Invariant, `oneDialog`: at most one dialog shows, and the card is never one.
 | Setting                | What it gates                                                           |
 | ---------------------- | ----------------------------------------------------------------------- |
 | `name`                 | What friends see, and whether the name is asked for                     |
-| `showLedger`           | The History button, the history views, and today's list. Not the card.  |
 | `lessMotion`           | The spreading colour, the swaying clock, and the ring's pulse           |
 | `videos`               | Each phase's playlist                                                   |
 | Work and break minutes | Not a setting of the device: each change sends `durations` for everyone |
@@ -896,7 +908,7 @@ The promises are in [`architecture.md`](architecture.md#promises).
 | 1. A friend sees your intention only         | [The card and the next intention](#the-card-and-the-next-intention)    | `privateStaysHere`, `intentionHoldsInBreak`        | Not fully |
 | 2. The card stands in nobody's way           | [Dialogs](#dialogs), [A small screen](#a-small-screen)                 | `oneDialog`                                        | Yes       |
 | 3. Every pomo is in the ledger exactly once  | [A pomo](#a-pomo), [Keeping devices in step](#keeping-devices-in-step) | `filedOnce`, `onePomoOpen`, `pageHearsEveryChange` | Not fully |
-| 4. Nothing is lost by ignoring the card      | [A pomo](#a-pomo)                                                      | `ignoringChangesNothing`                           | Not fully |
+| 4. Nothing is lost by ignoring the card      | [A pomo](#a-pomo)                                                      | `ignoringChangesNothing`                           | Yes       |
 | 5. No answer is guessed                      | [Looking back](#looking-back)                                          | `noAnswerGuessed`                                  | Yes       |
 | 6. The views and the card need no connection | [Looking back](#looking-back), [Joining](#joining)                     | `ledgerNeedsNoRoom`                                | Not fully |
 | 7. An average says its weeks                 | [Looking back](#looking-back)                                          | `averageSaysItsWeeks`                              | Yes       |
@@ -948,10 +960,6 @@ ledger is told of. These are the ways around it:
   wins.
 - The end of a pomo set by hand while the clock runs. The rest of that work
   phase is in no pomo until the clock next changes.
-
-**4. Nothing is lost by ignoring the card.** With "Show your history" off, the
-card is the only way to a pomo. Once the break is over it can be answered only
-by turning the setting back on. Nothing is lost, but nothing says where it went.
 
 **6. The views and the card need no connection.** On a page that has joined,
 both hold. Reload with no way to reach the room and the views still work. The
@@ -1051,8 +1059,6 @@ only.
   the work day. If the exceptions do not matter, it need not be kept.
 - **Muted, on the row.** The room keeps it when a member goes off the call and
   the device then sends false. Only one of those can be the rule.
-- **`historyOpen` and `showLedger`.** Turning the setting off could close
-  History, and one flag would say what shows.
 - **What is being edited.** `editing` is a copy of the pomo. An id and a draft
   would let the dialog see the pomo as it is, open or closed.
 
@@ -1068,7 +1074,7 @@ The clock and the session:
 - A press the room does not follow undoes itself with no word to the ledger or
   the person. `src/client/session/connection.ts:213`
 - A device whose socket was gone for ten minutes is not put back on the roster.
-  `src/client/SessionPage.tsx:251`, `src/shared/session.ts:218`
+  `src/client/SessionPage.tsx`, `src/shared/session.ts:218`
 - If the first request for server time fails, the page stays on "Joining the
   session…" for good. `src/client/session/connection.ts:114`
 - The controls work while connecting. A press then moves the ledger from a clock
@@ -1081,7 +1087,7 @@ The clock and the session:
   `src/client/session/connection.ts:190`
 - Each keystroke in the minutes sends the new length to everyone, so typing 45
   passes through 4. Emptying the box puts the old number back.
-  `src/client/SessionPage.tsx:856`
+  `src/client/SessionPage.tsx`
 
 The call:
 
@@ -1095,22 +1101,18 @@ The call:
   mic has not reached the other side. `src/client/session/call.tsx:201`
 - A mic that fails after the browser allowed it leaves you listening with no
   way to try again but to hang up and join. `src/client/components/CallPanel.tsx:123`
-- Picking a track in a yap break plays it. `src/client/SessionPage.tsx:781`
+- Picking a track in a yap break plays it. `src/client/SessionPage.tsx`
 
 The ledger:
 
-- A page left open overnight files the next day's pomos under the day before,
-  without asking. `src/client/lib/ledger.ts:477`
-- A pomo that opens on joining past 4am goes under the saved day without
-  asking. `src/client/lib/ledger.ts:509`
 - A device that slept through the end of a pomo counts the sleep as work. A
-  reload would have stopped at the full length. `src/client/SessionPage.tsx:342`
+  reload would have stopped at the full length. `src/client/SessionPage.tsx`
 - Joining a stopped clock, a pomo's time is counted up to the clock's last
   change, which may be a new length rather than the pause. It is also the room's
-  time set against the device's. `src/client/lib/ledger.ts:503`
+  time set against the device's. `src/client/lib/ledger.ts`
 - One ledger serves every session, so a pomo left open in one can carry on in
-  another. `src/client/lib/ledger.ts:491`
-- Two tabs save over each other. `src/client/SessionPage.tsx:311`
+  another. `src/client/lib/ledger.ts`
+- Two tabs save over each other. `src/client/SessionPage.tsx`
 - A save the browser refuses, for want of room, is not caught.
   `src/client/lib/storage.ts:14`
 - A pomo that a jump back reopens while its dialog is up can still be deleted,
@@ -1119,9 +1121,9 @@ The ledger:
 The page:
 
 - A name cleared in Settings with a friend here brings up the name dialog. The
-  comment above it says it should not. `src/client/SessionPage.tsx:267`
+  comment above it says it should not. `src/client/SessionPage.tsx`
 - If the browser refuses the clipboard, "Invite" does nothing and the address is
-  not shown another way. `src/client/SessionPage.tsx:530`
+  not shown another way. `src/client/SessionPage.tsx`
 - The other phase's player reporting playing just after it was told to pause
   counts as a click. `src/client/lib/player.ts:49`
 - If YouTube's script does not load, nothing says so.

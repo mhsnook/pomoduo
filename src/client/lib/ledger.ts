@@ -211,9 +211,9 @@ export function straddlesRollover(currentDay: string | null, pomos: Pomo[], now:
 }
 
 /**
- * The day a visit files its pomos under. A saved day that is no longer today's
- * only survives while the late-night session that made it is still going; every
- * other visit starts on a fresh day.
+ * The day to file under, worked out when a visit starts and whenever a pomo
+ * opens. A day that is no longer today's only survives while the late-night
+ * session that made it is still going.
  */
 export function resolveDay(stored: string | null, pomos: Pomo[], now: number): string {
 	return stored && straddlesRollover(stored, pomos, now)
@@ -374,6 +374,7 @@ export function saveEdit(
 	return {
 		...ledger,
 		pomos: replacePomo(ledger.pomos, edited).sort(byStart),
+		intention: edited.end === null ? edited.intention : ledger.intention,
 		nextIntention: cardAnswered
 			? nextIntentionAfter(edited, ledger.nextIntention)
 			: ledger.nextIntention,
@@ -390,6 +391,21 @@ export const typeNextIntention = (
 	ledger: LedgerState,
 	nextIntention: string,
 ): LedgerState => ({ ...ledger, nextIntention })
+
+/** Opens a pomo with the clock running, asking about its work day when 4am has just passed. */
+function startPomo(
+	ledger: LedgerState,
+	{ now, id }: { now: number; id: string },
+): LedgerState {
+	const { pomos, intention } = ledger
+	const day = resolveDay(ledger.day, pomos, now)
+	return {
+		...ledger,
+		day,
+		pomos: [...pomos, newPomo({ id, day, intention, now, running: true })],
+		askDay: straddlesRollover(ledger.day, pomos, now),
+	}
+}
 
 export type ClockChange = { before: Clock; after: Clock; command: Command }
 
@@ -415,10 +431,19 @@ function leaveWork(ledger: LedgerState, jumpedBack: boolean, now: number): Ledge
 	}
 }
 
-/** Work starts after a break: the next intention becomes the intention. */
+/**
+ * Work starts after a break: the next intention becomes the intention. A pomo
+ * reopened by hand in the break carries on instead, and the line waits for the
+ * break after it.
+ */
 function startNextWork(ledger: LedgerState): LedgerState {
 	const { askingId, nextIntention } = ledger
 	const lastAskedId = askingId ?? ledger.lastAskedId
+	const open = openPomo(ledger.pomos)
+	if (open) {
+		const waiting = nextIntention === open.intention ? '' : nextIntention
+		return { ...ledger, askingId: null, lastAskedId, nextIntention: waiting }
+	}
 	const next = { ...ledger, askingId: null, lastAskedId, nextIntention: '' }
 	if (askingId === null) return next
 	const finished = ledger.pomos.find((p) => p.id === askingId)?.finished
@@ -471,11 +496,7 @@ export function afterClockChange(
 	if (open && !running && wasRunning)
 		return { ...next, pomos: replacePomo(next.pomos, pauseWork(open, now)) }
 	if (open || !running) return next
-	return {
-		...next,
-		pomos: [...next.pomos, newPomo({ ...next, id, now, running })],
-		askDay: next.askDay || straddlesRollover(next.day, next.pomos, now),
-	}
+	return startPomo(next, { now, id })
 }
 
 /**
@@ -503,10 +524,15 @@ export function afterJoin(
 			: pauseWork(open, Math.min(now, changedAt))
 		// the ledger files under the day of the pomo it carries on; the 4am
 		// question moves it on from there
-		return { ...next, pomos: replacePomo(next.pomos, caughtUp), day: open.day }
+		return {
+			...next,
+			pomos: replacePomo(next.pomos, caughtUp),
+			day: open.day,
+			intention: open.intention,
+		}
 	}
 	if (clock.phase !== 'work' || !running) return next
-	return { ...next, pomos: [...next.pomos, newPomo({ ...next, id, now, running })] }
+	return startPomo(next, { now, id })
 }
 
 /** The answer to the 4am question: the ledger and its open pomo move to `day`. */

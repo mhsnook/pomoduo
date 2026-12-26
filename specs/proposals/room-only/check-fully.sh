@@ -28,5 +28,8 @@ for main in roomOnlyDuo roomOnlyAlone; do
   runs "$main" step $always devicesAgree
 done
 
-timeout 300 quint verify instances.qnt --main smallRoomOnly --step withFailures \
+# Stops after five minutes, where there is a `timeout` to stop it.
+box=""
+if command -v timeout > /dev/null; then box="timeout 300"; fi
+$box quint verify instances.qnt --main smallRoomOnly --step withFailures \
   --invariants $promise3 $always devicesAgree --backend tlc --verbosity 1

@@ -104,6 +104,10 @@ module proposalTest {
   run anAnswerOutOfOrderLeavesAPressUnansweredTest = answersOutOfOrder.expect(and {
     aPressIsNeverAnswered, not(aPomoIsLost), not(aPomoIsThereTwice), not(minutesAreMissing),
   })
+    .then(laterWorkOutOfOrder.expect(and {
+      aPressIsNeverAnswered, pomosFor("you") == Set(1, 2),
+      minutesOn("you", 1) == 1, minutesOn("you", 2) == 1,
+    }))
 
   // Each of these has one mistake in it, from `faults.qnt`. The check has to notice.
 

@@ -74,14 +74,27 @@ module pomoduo {
   /// The time, by the room. Every device is taken to know it.
   val now = spent.minutes
 
-  /// What the room sends for the clock rows it wrote: each with the record as it
-  /// was then.
-  def told(rows: List[Row]): List[Told] =
-    rows.foldl({ clock: room.row.clock, record: record, sent: [] }, (sofar, row) => {
+  /// The clock rows the room wrote, each with the record as it was then, and what
+  /// goes out for it.
+  def told(rows: List[Row]): { record: Record, sent: List[Told] } = {
+    val done = rows.foldl({ clock: room.row.clock, record: record, sent: [] }, (sofar, row) => {
       val command = numberedAs(sofar.clock, row.clock, row.command, FAULT)
       val after = recorded(sofar.record, sofar.clock, row.clock, command, now)
-      { clock: row.clock, record: after, sent: sofar.sent.append({ row: row, record: after }) }
-    }).sent
+      val changes = written(sofar.record, after, row.revision)
+      {
+        clock: row.clock,
+        record: { ...after, works: after.works.keys().mapBy(n =>
+          if (changes.keys().contains(n)) changes.get(n) else after.works.get(n)) },
+        sent: sofar.sent.append({ row: row, record: { work: after.work, works: changes } }),
+      }
+    })
+    { record: done.record, sent: done.sent }
+  }
+
+  /// No row that an answer has passed is still on its way. Until it comes, a phase
+  /// it ended can read as running until it was due to end.
+  def missesNothing(device: Device): bool =
+    device.inbox.select(sent => sent.row.revision < device.held.row.revision) == []
 
   /// The pomos the room says are over.
   def filedOn(device: Device): Set[int] =
@@ -91,8 +104,8 @@ module pomoduo {
   /// Every step ends here. `rows` are the clock rows the room wrote, which go out
   /// to every page that has joined, and wait for one that has lost its socket.
   action moves(newRoom: Room, newDevices: str -> Device, rows: List[Row], newSpent: Budget): bool = {
-    val sent = told(rows)
-    val newRecord = if (rows == []) record else sent[length(sent) - 1].record
+    val sent = told(rows).sent
+    val newRecord = told(rows).record
     val here = DEVICES.mapBy(id => {
       val device = spoiled(devices.get(id), newDevices.get(id), FAULT, now)
       if (device.page == Live) { ...device, inbox: device.inbox.concat(sent) } else device
@@ -117,14 +130,15 @@ module pomoduo {
         val started = device.rows.keys().intersect(nowRan.keys())
           .map(n => device.rows.get(n).intention)
         val filed = filedOn(device)
+        val whole = missesNothing(device)
         {
           ...truth,
           most: if (working and device.page == Live
             and not(truth.most.keys().contains(newRoom.work))) truth.most.put(newRoom.work, 0)
             else truth.most,
           drafts: drafts.exclude(started),
-          everFiled: truth.everFiled.union(filed),
-          filedAs: filed.mapBy(n =>
+          everFiled: if (whole) truth.everFiled.union(filed) else truth.everFiled,
+          filedAs: if (not(whole)) truth.filedAs else filed.mapBy(n =>
             if (truth.filedAs.keys().contains(n)
               and device.rows.get(n).intention <= spent.lines) truth.filedAs.get(n)
             else { worked: worked(device.rows, device.held.record, n, now),
@@ -618,12 +632,13 @@ module pomoduo {
   /// that the room has not taken.
   val ignoringChangesNothing = DEVICES.forall(id => {
     val filedAs = truths.get(id).filedAs
-    filedAs.keys().forall(n => filedAs.get(n)
+    missesNothing(devices.get(id)) implies filedAs.keys().forall(n => filedAs.get(n)
       == { worked: workedOn(id, n), intention: devices.get(id).rows.get(n).intention })
   })
 
   /// Promise 4: a pomo once filed is never dropped. Nobody deletes one here.
-  val filedStaysFiled = DEVICES.forall(id => truths.get(id).everFiled.subseteq(ledgerOf(id)))
+  val filedStaysFiled = DEVICES.forall(id =>
+    missesNothing(devices.get(id)) implies truths.get(id).everFiled.subseteq(ledgerOf(id)))
 
   def answerOn(id: str, pomo: int): Finished =
     finishedIn(devices.get(id).rows, devices.get(id).held.record, pomo)

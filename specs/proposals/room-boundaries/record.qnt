@@ -19,13 +19,15 @@ module record {
     reopened: int,
     // the work phase whose break came before it, or 0
     after: int,
+    // the revision of the clock row it was last written with
+    revision: int,
   }
 
   /// `work` is the number of the phase the clock is in, or of the one before the
   /// break it is in. Numbers only go up and are never used again.
   type Record = { work: int, works: int -> WorkRow }
 
-  pure val neverRan: WorkRow = { spans: [], reopened: 0, after: 0 }
+  pure val neverRan: WorkRow = { spans: [], reopened: 0, after: 0, revision: 0 }
   pure val firstRecord: Record = { work: 1, works: Map(1 -> neverRan) }
 
   pure def larger(a: int, b: int): int = if (a > b) a else b
@@ -44,6 +46,22 @@ module record {
   pure def cutAt(spans: List[Span], now: int): List[Span] =
     spans.foldl([], (kept, span) =>
       if (span.from >= now) kept else kept.append({ ...span, until: smaller(span.until, now) }))
+
+  /// The rows a change wrote, marked with its revision.
+  pure def written(before: Record, after: Record, revision: int): int -> WorkRow =
+    after.works.keys()
+      .filter(n => not(before.works.keys().contains(n)) or before.works.get(n) != after.works.get(n))
+      .mapBy(n => { ...after.works.get(n), revision: revision })
+
+  /// A copy of the record with the rows the room sent, wherever they are newer. No
+  /// phase runs on but the one the clock is in, so the rest are over by now.
+  pure def merged(copy: int -> WorkRow, sent: int -> WorkRow, work: int, now: int): int -> WorkRow =
+    copy.keys().union(sent.keys()).mapBy(n => {
+      pure val newer = sent.keys().contains(n) and (not(copy.keys().contains(n))
+        or sent.get(n).revision > copy.get(n).revision)
+      pure val row = if (newer) sent.get(n) else copy.get(n)
+      if (n == work) row else { ...row, spans: cutAt(row.spans, now) }
+    })
 
   /// The spans with the clock running from `from` until `until`. A change that does
   /// not stop the clock carries the last one on.

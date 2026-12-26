@@ -20,6 +20,8 @@ A proposal only. Nothing in the app does this.
   clock will reach the end, so a phase that runs out needs no write.
 - how many times a jump back has **reopened** it.
 - the number of the phase whose break came **before** it.
+- the revision of the clock row it was last written with, so a device can tell which
+  copy is newer.
 
 **The person's rows** (`pomos.qnt`), on the device, keyed by session and work
 number: when they were first here for the phase, the intention, the answers and
@@ -35,7 +37,7 @@ What the brief asked to decide:
 - **The copy.** A device saves every work row it is sent and the last clock row,
   and keeps the work rows when the room forgets them. The ledger and the card read
   that copy. A phase left running in a copy ends when the clock was due to, or when
-  the device learns the room has forgotten it, whichever is first.
+  the device learns that the clock is in another phase, whichever is first.
 - **Whose pomo it is.** Yours, if the phase ran a minute or more from when you were
   first here for it. Your time runs from then to the end of the phase, whether or
   not your page stays open. As built does the same. So ten seconds at the start of
@@ -126,6 +128,9 @@ New:
   that then fails is kept for the next work phase, and wins over "Next up", which
   does not show it.
 - The ledger is behind the clock by one round trip after a press. The card is not.
+- An answer can pass older rows, as built. Until they arrive, a phase that one of
+  them ended can read as running until it was due to end. The rows are taken when
+  they come, whatever the order, and the ledger is then right.
 - Pomos rest on the room's numbering. A mistake there reaches every ledger, where
   now a mistake stays on one device.
 
@@ -136,14 +141,14 @@ New:
 | Model variables, less check-only | 3: room, devices, budget                                                    | 4: and the room's record                               |
 | On the device, beside the pomos  | 5: next id, intention, asking, last asked, next intention                   | 1: when the page joined                                |
 | In each pomo on the device       | 7                                                                           | 5, and its copy of the room's row                      |
-| In the room, for each work phase | none                                                                        | 3, and the current number on the clock                 |
+| In the room, for each work phase | none                                                                        | 4, and the current number on the clock                 |
 | Ways the ledger moves            | 3 on leaving work, 6 on entering it, 5 on running or stopping, 5 on joining | 1, for everything the room says                        |
 | What the intention is            | set by 3 steps                                                              | set by 2 steps, one of them from 1 function of 5 cases |
 | The room's part                  | none                                                                        | 4 cases for the number, 3 for the stretches            |
-| A row arriving                   | 4 cases, one tells the page                                                 | 3 cases, none tells the ledger                         |
-| Lines, ledger and device modules | 356                                                                         | 343, the room's record included                        |
+| A row arriving                   | 4 cases, one tells the page                                                 | 4 cases, none tells the ledger                         |
+| Lines, ledger and device modules | 356                                                                         | 362, the room's record included                        |
 
-The total is about the same size. What goes is the product of clock changes and
+The total is no smaller. What goes is the product of clock changes and
 ledger states: no step of the ledger depends on what the clock was before.
 
 ### For someone using the app
@@ -160,7 +165,8 @@ ledger states: no step of the ledger depends on what the clock was before.
 
 ### In the wire schema and the room
 
-- A new shared table with a row per work phase: number, stretches, reopened, before.
+- A new shared table with a row per work phase: number, stretches, reopened, before,
+  revision.
 - The work number on the clock row.
 - `apply`, or a function beside it, also works out the changed work rows. The room
   writes them in the same commit as the clock row. A device runs it to predict.
@@ -174,9 +180,11 @@ ledger states: no step of the ledger depends on what the clock was before.
 - Nothing was checked in full, only named paths and random runs of up to 60 steps:
   15,000 with one device and 10,000 with two, none breaking a promise. They are
   thin in places. One run in twelve had two work phases that each ran a minute, one
-  in a hundred had a next intention typed, and 3 in all reloaded with the card up and
+  in a hundred at most had a next intention typed, and 3 in all reloaded with the card up and
   no connection. `overWhileAway` breaks `everyMinuteCounted` and random runs never
   found it.
+- `ignoringChangesNothing` and `filedStaysFiled` are not asked while a row that an
+  answer passed is still on its way.
 - A phase counts as started the moment the clock runs in it, even if it stops at
   once. The next intention can be sent then.
 - Left out, as in the as-built model: the note, "Stayed on task?", the work day,

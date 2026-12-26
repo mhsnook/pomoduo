@@ -14,8 +14,8 @@ module device {
   type Page = Shut | Connecting | Live
 
   type View = { clock: Clock, record: Record }
-  /// What the room sends: a clock row, and the record as that change left it. In the
-  /// app only the changed work rows go out, in the same write as the clock row.
+  /// What the room sends: a clock row, with the current number and the work rows that
+  /// the same change wrote. A page that joins is sent every work row the room has.
   type Told = { row: Row, record: Record }
 
   type Device = {
@@ -64,14 +64,10 @@ module device {
   pure def showsHeld(device: Device): Device =
     shows(device, { clock: device.held.row.clock, record: device.held.record })
 
-  /// Holds what the room says, and keeps phases the room has forgotten. Those are
-  /// over by now, whenever they were due to end.
+  /// Holds what the room says, and keeps phases the room has forgotten.
   pure def holds(device: Device, told: Told, now: int): Device = {
-    pure val old = device.held.record.works
-    pure val new = told.record.works
-    pure val works = old.keys().union(new.keys()).mapBy(n =>
-      if (new.keys().contains(n)) new.get(n)
-      else { ...old.get(n), spans: cutAt(old.get(n).spans, now) })
+    pure val works =
+      merged(device.held.record.works, told.record.works, told.record.work, now)
     pure val record = { work: told.record.work, works: works }
     owing(device, {
       ...device,
@@ -86,9 +82,14 @@ module device {
     if (rest.pending != Set()) rest else showsHeld(rest)
   }
 
+  /// The work rows that came with a clock row older than the one held.
+  pure def holdsLate(device: Device, told: Told, now: int): Device =
+    holds(device, { row: device.held.row,
+      record: { work: device.held.record.work, works: told.record.works } }, now)
+
   /// A row, from the socket or as the answer to this device's press.
   pure def receives(device: Device, told: Told, now: int): Device =
-    if (told.row.revision <= device.held.row.revision) device
+    if (told.row.revision <= device.held.row.revision) holdsLate(device, told, now)
     else if (device.own.contains(told.row.press))
       settles(holds(device, told, now), told.row.press)
     else showsHeld(holds(device, told, now))

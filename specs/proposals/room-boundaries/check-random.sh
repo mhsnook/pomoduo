@@ -17,5 +17,7 @@ runs() {
     --max-steps 50 --max-samples "$2" --seed 5 --verbosity 1
 }
 
-runs alone 3000
-runs together 2000
+status=0
+runs alone 3000 || status=$?
+runs together 2000 || status=$?
+exit $status

@@ -192,6 +192,14 @@ module scenarios {
     .then(press("you", skip)).then(typesIntention("you")).then(requestFails("you"))
     .then(does("you", skip)).then(tellsIntention("you"))
 
+  /// Out of work and into the next, and the second answer passes the row that ended
+  /// the first work phase.
+  run laterWorkOutOfOrder = init.then(does("you", start)).then(minutePasses)
+    .then(press("you", skip)).then(press("you", skip))
+    .then(roomAnswers("you")).then(roomAnswers("you"))
+    .then(answerOvertakesFor("you", 3))
+    .then(bothHear).then(bothHear).then(minutePasses)
+
   /// The connection is gone for the whole of the second work phase.
   run connectionGoneWholePhase = connectionGoneTwoPhases.then(phaseEnds)
 

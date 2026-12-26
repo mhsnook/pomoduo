@@ -98,8 +98,9 @@ module ledger {
       if (closed.banked >= MIN_POMO) withPomo(rest, id, closed) else without(rest, id)
     })
 
-  /// The clock is before the work phase the intention is for. That line is the
-  /// next intention again, and the intention is the last one work started on.
+  /// The clock is before the work phase the intention is for. The intention is the
+  /// last one work started on. The line it had is on that work phase's pomo, and if
+  /// there is none it is the next intention again.
   pure def putBack(ledger: Ledger, work: int): Ledger = {
     pure val last = ledger.pomos.keys().filter(id => id <= work)
       .fold(0, (most, id) => if (id > most) id else most)
@@ -107,11 +108,12 @@ module ledger {
       ...ledger,
       at: work,
       intention: if (last != 0) ledger.pomos.get(last).intention else ledger.intention,
-      nextIntention: ledger.intention,
+      nextIntention: if (has(ledger, ledger.at)) ledger.nextIntention else ledger.intention,
     }
   }
 
-  /// The intention is for this work phase from now on.
+  /// The intention is for this work phase from now on. One that has a pomo already
+  /// has its line there, and the next intention stays for the work after it.
   pure def movedOn(ledger: Ledger, work: int): Ledger = {
     pure val finished = has(ledger, ledger.at)
       and ledger.pomos.get(ledger.at).finished == SaidFinished
@@ -119,11 +121,11 @@ module ledger {
       ...ledger,
       at: work,
       intention:
-        if (ledger.nextIntention != 0) ledger.nextIntention
-        else if (has(ledger, work)) ledger.pomos.get(work).intention
+        if (has(ledger, work)) ledger.pomos.get(work).intention
+        else if (ledger.nextIntention != 0) ledger.nextIntention
         else if (finished) 0
         else ledger.intention,
-      nextIntention: 0,
+      nextIntention: if (has(ledger, work)) ledger.nextIntention else 0,
     }
   }
 

@@ -209,6 +209,25 @@ module scenarios {
   run lostSkipAnswered = init.then(does("you", start)).then(minutePasses)
     .then(press("you", skip)).then(answers("you", 1, SaidFinished)).then(requestFails("you"))
 
+  /// A line typed under "Next up" in the second break, and back out through the
+  /// second work phase to the break before it.
+  run nextLineThenBackPastTheWork = secondWork.then(does("you", skip))
+    .then(typesNextIntention("you"))
+    .then(does("you", nudge(-1))).then(does("you", nudge(-1))).then(does("you", nudge(-1)))
+
+  /// The phase runs out on both pages and in the room, and "you" does not hear.
+  run phaseEndsUnheard = pageRollsOver("you").then(pageRollsOver("friend"))
+    .then(roomWakesUp).then(rowArrives("friend"))
+
+  /// The connection is gone until the second break, and the card is answered there.
+  /// Then every change it missed arrives in turn.
+  run answersWithNoConnection = init.then(does("you", start)).then(losesConnection("you"))
+    .then(minutePasses).then(minutePasses).then(phaseEndsUnheard)
+    .then(minutePasses).then(phaseEndsUnheard)
+    .then(minutePasses).then(minutePasses).then(phaseEndsUnheard)
+    .then(answers("you", 2, SaidFinished)).then(regainsConnection("you"))
+    .then(rowArrives("you")).then(rowArrives("you")).then(rowArrives("you"))
+
   // What a run comes to, for the tests to expect.
 
   /// Two of these say nothing until everything has arrived and no phase is due to

@@ -100,6 +100,14 @@ module numberedWorkTest {
   run anUnansweredPressLosesMinutesTest = bothSkipWithOneUnanswered.expect(and {
     theClocksDiffer, aPomoIsLost, minutesAreMissing,
   })
+  run aLineTypedForLaterWorkIsKeptTest =
+    nextLineThenBackPastTheWork.expect(nextIntentionOf("you") == 1)
+  /// The second work phase comes by again among the changes it missed, and reopens
+  /// the pomo. As built the answer stays.
+  run anAnswerGivenWithNoConnectionIsTakenBackTest = answersWithNoConnection.expect(and {
+    ledgerOf("you").keys() == Set(1, 2), not(ledgerOf("you").get(2).open),
+    ledgerOf("you").get(2).finished == NotAnswered,
+  })
   /// The answer goes, as it does on a jump back into work.
   run aFailedSkipTakesBackTheAnswerTest = lostSkipAnswered.expect(and {
     promise3Holds, ledgerOf("you").get(1).open, ledgerOf("you").get(1).finished == NotAnswered,

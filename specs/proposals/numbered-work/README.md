@@ -15,7 +15,9 @@ presses.
 as-built paths, with one step for all of them and no rule for any one path. It
 needs both halves: the number, and reconciling on every change of the clock
 shown. With the number and no reconcile when a press is answered, the failed skip
-still loses its pomo (`answerSkipsTheLedgerTest`). Four things are left:
+still loses its pomo (`answerSkipsTheLedgerTest`). It brings one new failure: an
+answer can be taken back when the page shows an old work phase again
+([below](#what-is-new-and-not-all-of-it-better)). Four things are left:
 
 - **Time away is counted as worked.** The number says which work phase a pomo
   is, not when it ended. A page closed a minute into work, and opened after it,
@@ -48,14 +50,14 @@ room, so it can also be read as kept.
 "Holds" is for the paths named and for the random runs under
 [What was checked](#what-was-checked).
 
-| Promise                    | As built  | Here                                                                                       |
-| -------------------------- | --------- | ------------------------------------------------------------------------------------------ |
-| 1. Friend sees intention   | Not fully | Closes both known ways. A work phase over at once still shows its line.                    |
-| 3. Every pomo exactly once | Not fully | Holds unless a press is never answered. One case depends on what counts as one work phase. |
-| 4. Ignoring loses nothing  | Holds     | Holds                                                                                      |
-| 5. No answer guessed       | Holds     | Holds                                                                                      |
-| 6. Card needs no room      | Not fully | The same: a reload with no connection loses the card                                       |
-| 10. Solo                   | As above  | As above, with one device                                                                  |
+| Promise                    | As built  | Here                                                                                                                 |
+| -------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------- |
+| 1. Friend sees intention   | Not fully | Closes both known ways. A work phase over at once still shows its line.                                              |
+| 3. Every pomo exactly once | Not fully | Holds unless a press is never answered. One case depends on what counts as one work phase.                           |
+| 4. Ignoring loses nothing  | Holds     | Weaker: a filed pomo is never lost or changed by ignoring the card, but an answer given can be taken back, as below. |
+| 5. No answer guessed       | Holds     | Holds                                                                                                                |
+| 6. Card needs no room      | Not fully | The same: a reload with no connection loses the card                                                                 |
+| 10. Solo                   | As above  | As above, with one device                                                                                            |
 
 ### The named paths
 
@@ -104,10 +106,19 @@ the last step of `intoStoppedWork` is kept as `intoStoppedWorkTold`, and
   number stays on every jump out, was tried: "Back to work" and then back a
   minute twice opens a second pomo for the first work phase
   (`jumpOutKeepsNumberTest`).
-- **An answer given before a press fails is taken back.** "Skip to break",
-  "Finished", and then the skip fails: the pomo reopens and its answer is
-  cleared, as on a jump back. As built the answer stays, on a pomo filed short.
-  A "+1 min" that arrives after the page has gone to the break does the same.
+- **An answer can be taken back by a clock that is out of date.** A pomo that
+  reopens loses its answers, as on a jump back, and here a pomo reopens whenever
+  the page shows its work phase again. Three ways, and as built the answer stays
+  in each. The first two are modelled, and no promise checked here notices them,
+  so they are named tests:
+  - The connection is gone from one work phase into the break after the next, and
+    the card is answered there. The changes it missed then arrive in turn, the
+    work phase among them (`answersWithNoConnection`). A page that went straight to
+    the newest row would not do this, and the ledger would allow it, but that is
+    not modelled.
+  - "Skip to break", "Finished", and then the skip fails (`lostSkipAnswered`). As
+    built the pomo is also filed short.
+  - "Finished", and a friend's "+1 min" arrives late.
 - **A pomo closed by hand while its work runs would reopen** at the next change of
   the clock. As built a second one opens. There is one pomo per number, so the
   edit dialog would need a rule. Not modelled.
@@ -121,7 +132,7 @@ the last step of `intoStoppedWork` is kept as `intoStoppedWorkTold`, and
 | Ledger fields                          | 6: pomos, next id, intention, asking about, last asked, next intention | 4: pomos, `at`, intention, next intention |
 | Device fields, less those for checking | 12                                                                     | 13: the number shown                      |
 | Ways a clock change moves the ledger   | 2: `afterClockChange` (before, after, command) and `afterJoin`         | 1: `reconciled` (clock, number)           |
-| Cases in those, as `if`s               | 25                                                                     | 19, and 4 that work out the number        |
+| Cases in those, as `if`s               | 25                                                                     | 21, and 4 that work out the number        |
 | Cases for a row that arrives           | 4                                                                      | 3: a rollover already made needs no case  |
 | Clock changes the page is not told of  | 2                                                                      | none: there is no telling                 |
 

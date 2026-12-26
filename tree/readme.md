@@ -112,6 +112,15 @@ the product; the pair is.
 - [Going back to solo](user-stories.md#going-back-to-solo): away holds a
   member's place for ten minutes, then they come off the roster, so a session
   carried on alone looks like one.
+- [The review](rules.md#the-review): a card in the main column for the whole
+  break, two answers saved on the press, the next intention drafted on the
+  device until work starts. Replaced the review dialog. Carries the
+  [promises](rules.md#promises) the build is held to.
+- [The December 2026 demo](prototypes.md#the-december-2026-demo): the
+  reference for look, wording and flow, with what is deliberate, what is an
+  accident of the demo, and what the tree overrules.
+- [Phone layout](architecture.md#browsers): in scope as layout. The call and
+  background sound on iOS stay out.
 
 ## Open questions
 
@@ -150,6 +159,7 @@ prose is made; what is left closes by building. See
 ## Out of scope
 
 - Camera video. Voice only.
-- Safari, iOS, and mobile. See [Browsers](architecture.md#browsers).
+- Safari and iOS, beyond the layout holding on a phone. See
+  [Browsers](architecture.md#browsers).
 - Migrating pomodance localStorage data into pomoduo.
 - The emju.in marketing site. Pomodance stays where it is.

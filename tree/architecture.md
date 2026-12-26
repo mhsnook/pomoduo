@@ -28,6 +28,11 @@ a wrong guess would lock out a browser that works. So the rule is a rule about
 where we spend effort, not a gate: other browsers are welcome to work, and we
 do not chase them when they do not.
 
+The layout is the exception. Since the
+[December 2026 demo](prototypes.md#the-december-2026-demo) the page is built to
+hold on a phone, down to 360 px wide. That is a promise about layout only: the
+call and background sound on iOS stay out of scope.
+
 This is reversible. If Safari matters later, the two known places to start
 are the mic that keeps a muted track alive, which partytracks drives from an
 AudioContext, and remote audio in a backgrounded tab.

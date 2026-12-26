@@ -426,8 +426,7 @@ history views where the intention box or the card, the clock and its controls
 were, and "Back to the clock" puts those back as they were. Nothing else moves: the clock keeps
 running, the players stay mounted at their own size below the views, and the
 side column keeps the time left, the call, the vote and today's pomos. A phase
-change leaves History open. "Show your history" in the settings turns off both
-the button and today's list.
+change leaves History open.
 
 **Joining.** Once the connection is live the page catches the ledger up,
 once, as [Joining](#joining) says. If the visit came from the front page and the clock is stopped, it then

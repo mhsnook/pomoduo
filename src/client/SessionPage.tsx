@@ -258,8 +258,7 @@ function Session({
 
 	const [editing, setEditing] = useState<Pomo | null>(null)
 	const [showSettings, setShowSettings] = useState(false)
-	const [historyOpen, setHistoryOpen] = useState(false)
-	const showHistory = historyOpen && settings.showLedger
+	const [showHistory, setShowHistory] = useState(false)
 	const [nameAsked, setNameAsked] = useState(false)
 	const [copied, setCopied] = useState(false)
 
@@ -321,7 +320,7 @@ function Session({
 	}, [ledgerReady, connection])
 
 	const focusIntention = () => {
-		flushSync(() => setHistoryOpen(false))
+		flushSync(() => setShowHistory(false))
 		document.getElementById('intention-input')?.focus()
 	}
 
@@ -548,22 +547,20 @@ function Session({
 					<header className="flex w-full flex-wrap items-center justify-between gap-2.5">
 						<h1 className="text-[22px] font-bold tracking-tight">🍅 pomoduo</h1>
 						<div className="flex flex-wrap gap-2.5">
-							{settings.showLedger && (
-								<HeaderButton
-									testId="history-button"
-									onClick={() => setHistoryOpen(!historyOpen)}
-								>
-									<ChartColumn className="size-4" />
-									{showHistory ? (
-										<>
-											<span className="max-sm:hidden">Back to the clock</span>
-											<span className="sm:hidden">Clock</span>
-										</>
-									) : (
-										'History'
-									)}
-								</HeaderButton>
-							)}
+							<HeaderButton
+								testId="history-button"
+								onClick={() => setShowHistory(!showHistory)}
+							>
+								<ChartColumn className="size-4" />
+								{showHistory ? (
+									<>
+										<span className="max-sm:hidden">Back to the clock</span>
+										<span className="sm:hidden">Clock</span>
+									</>
+								) : (
+									'History'
+								)}
+							</HeaderButton>
 							<HeaderButton testId="invite-button" onClick={copyInvite}>
 								<LinkIcon className="size-4" />
 								{copied ? 'Link copied' : 'Invite'}
@@ -764,9 +761,7 @@ function Session({
 							pomoNumber={pomoNumberOf(pomos, day)}
 						/>
 					)}
-					{settings.showLedger && (
-						<Ledger pomos={pomos} day={day} today={today} onEdit={setEditing} />
-					)}
+					<Ledger pomos={pomos} day={day} today={today} onEdit={setEditing} />
 				</aside>
 			</div>
 
@@ -819,12 +814,6 @@ function Session({
 							/>
 						))}
 					</div>
-					<Toggle
-						testId="ledger-toggle"
-						label="Show your history"
-						checked={settings.showLedger}
-						onChange={(v) => updateSettings({ showLedger: v })}
-					/>
 					<Toggle
 						testId="less-motion-toggle"
 						label="Less motion"

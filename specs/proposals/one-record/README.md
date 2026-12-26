@@ -41,7 +41,7 @@ shows the same. It holds its unanswered presses in memory, for the picture.
 | -------------------------------------- | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
 | A press reaches the room               | the clock, the number, the work row if work runs          |                                                                                                |
 | The room's alarm: a phase runs out     | the same                                                  |                                                                                                |
-| The alarm: nobody here for long enough | a fresh clock and a new number. The work rows stay.       |                                                                                                |
+| The alarm: nobody here for long enough | a fresh clock, a new number, no lines. Work rows stay.    |                                                                                                |
 | Someone comes or goes                  | who is here; and, on coming while work runs, the work row |                                                                                                |
 | The intention reaches the room         | that member's line                                        |                                                                                                |
 | A line is typed                        |                                                           | the line for that number                                                                       |
@@ -59,7 +59,7 @@ shows the same. It holds its unanswered presses in memory, for the picture.
 - **`quietComes`: shown on small models.** From every state reached, one alarm and two
   rounds of deliveries, in one fixed order, leave every device quiet with nothing left
   to say. In any order, it was shown only that quiet comes in the end (`comesToRest`,
-  with one press, one minute and one trouble), not how soon.
+  with one press and one trouble), not how soon.
 - **`picturesDoNotRipple`: shown on small models, and on random runs of larger ones.**
   The model walks both settings side by side through the same events. The room's rows,
   the notes and every message stay equal. It is close to true by construction: only
@@ -161,6 +161,11 @@ network is in `pomoduo.qnt`. This one leaves out the call, the picks and the ros
   was heard, or people press twice.
 - With `OPTIMISTIC` true, a page can show a break, a card or a pomo for a moment and take
   it back. Sounds and players that follow the picture would do so too, as today.
+- With either, your page can go into the break just before someone's "+1 min" arrives,
+  and come back.
+
+Since the setting changes nothing that is stored or sent, the app could start with it
+off and turn it on later in the page alone.
 
 ### What the room and the wire gain, and what the device loses
 
@@ -202,8 +207,22 @@ in the next work phase until they are back.
   intention sent from the picture. A room that forgets its work rows. A late answer that
   moves the next line. It uses the TypeScript backend with one instance of the model. The
   default backend gave the same results.
-- `check-fully.sh`, by hand:
-  RESULTS
+- `check-fully.sh`, by hand, under five minutes. No property was broken in:
+  - 1,000 random runs of up to 60 steps with two devices, and 1,000 with one: eight
+    minutes, five presses, three lines, three answers and three troubles. A third had
+    two pomos of a minute or more. A card up with no connection came in none with two
+    devices and in 4 with one, so that rests on the named paths and the small models.
+  - Every run of `tinyAlone` (one device, two minutes, a press, a line, an answer, a
+    trouble) and `tinyTogether` (two devices, a minute, a press, a trouble).
+    `comesToRest` too.
+- The larger small models, once each, by hand (`SIZES`). No property was broken in:
+  - `smallAlone`: one device, two minutes, two presses, a line, an answer, a trouble.
+    810,258 states.
+  - `tinyTogetherLine`: `tinyTogether` and a line. `comesToRest` too.
+  - `smallTogether`: two devices, two minutes, two presses and a trouble. 3,150,298
+    states, in 23 minutes beside other work.
+
+A trouble is a page closed, a connection lost, or a request or an answer that fails.
 
 What was not checked:
 

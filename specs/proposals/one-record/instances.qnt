@@ -22,15 +22,7 @@ module alone {
 
 // For every run
 
-module smallTogether {
-  import clock.* from "../../clock"
-  import world.* from "./world"
-  import pomoduo(
-    DEVICES = Set("you", "friend"), LENGTHS = { work: 1, rest: 1 },
-    BUDGET = { minutes: 2, presses: 2, lines: 0, answers: 0, troubles: 1 }
-  ).* from "./pomoduo"
-}
-
+/// Took four and a half minutes.
 module smallAlone {
   import clock.* from "../../clock"
   import world.* from "./world"
@@ -40,13 +32,22 @@ module smallAlone {
   ).* from "./pomoduo"
 }
 
-/// Smaller again, for what comes in the end rather than what always holds.
-module tiny {
+/// Took 23 minutes, beside other work.
+module smallTogether {
+  import clock.* from "../../clock"
+  import world.* from "./world"
+  import pomoduo(
+    DEVICES = Set("you", "friend"), LENGTHS = { work: 1, rest: 1 },
+    BUDGET = { minutes: 2, presses: 2, lines: 0, answers: 0, troubles: 1 }
+  ).* from "./pomoduo"
+}
+
+module tinyAlone {
   import clock.* from "../../clock"
   import world.* from "./world"
   import pomoduo(
     DEVICES = Set("you"), LENGTHS = { work: 1, rest: 1 },
-    BUDGET = { minutes: 1, presses: 1, lines: 1, answers: 0, troubles: 1 }
+    BUDGET = { minutes: 2, presses: 1, lines: 1, answers: 1, troubles: 1 }
   ).* from "./pomoduo"
 }
 
@@ -56,5 +57,15 @@ module tinyTogether {
   import pomoduo(
     DEVICES = Set("you", "friend"), LENGTHS = { work: 1, rest: 1 },
     BUDGET = { minutes: 1, presses: 1, lines: 0, answers: 0, troubles: 1 }
+  ).* from "./pomoduo"
+}
+
+/// Took under six minutes.
+module tinyTogetherLine {
+  import clock.* from "../../clock"
+  import world.* from "./world"
+  import pomoduo(
+    DEVICES = Set("you", "friend"), LENGTHS = { work: 1, rest: 1 },
+    BUDGET = { minutes: 1, presses: 1, lines: 1, answers: 0, troubles: 1 }
   ).* from "./pomoduo"
 }

@@ -20,11 +20,6 @@ module work {
     // A jump back out of work keeps the number of the work it left.
     | JumpOutKeepsNumber
 
-  /// What the checks call one work phase. By the number, or as the as-built
-  /// checks count them, which has a phase that is jumped back out of and entered
-  /// again as two if it ran a minute.
-  type Count = ByNumber | AsTheAppCounts
-
   /// Forward into work is the next number. A jump back into work keeps the number
   /// of the break, and a jump back out of work goes to the break before it. The
   /// first work phase has no break before it, so the number stays at 1.

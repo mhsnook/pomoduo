@@ -1,7 +1,7 @@
 /// The whole of the proposal: one room that numbers its work phases, and the
 /// devices in it. The steps, their names and the promises are those of
-/// `specs/pomoduo.qnt`, which says where each promise is checked. What differs is
-/// `number`, that rows carry it, and what a device does with a row.
+/// `specs/pomoduo.qnt`, which says where each promise is checked. Work phases are
+/// counted by the room's number.
 module pomoduo {
   import vote.* from "../../vote"
   import clock.* from "../../clock"
@@ -24,8 +24,6 @@ module pomoduo {
   /// Whether everyone waits to press until what came before has arrived. No press
   /// then crosses another change, or a phase that is ending.
   const TAKING_TURNS: bool
-  const FAULT: Fault
-  const COUNT: Count
   const BUDGET: Budget
 
   /// For checking only, about one device: the minutes each work phase ran while
@@ -36,6 +34,8 @@ module pomoduo {
   type Truth =
     { ran: int -> int, drafts: Set[int], waiting: int -> int, filed: Set[int] }
 
+  /// The mistake put in at the start of a run, for the tests. None is the proposal.
+  var mistake: Fault
   var room: Room
   /// The number on the room's clock row.
   var number: int
@@ -50,13 +50,14 @@ module pomoduo {
   /// Every step ends here. `rows` are the clock rows the room wrote, which go out
   /// to every page that has joined, and wait for one that has lost its socket.
   action moves(newRoom: Room, newDevices: str -> Device, rows: List[Row], newSpent: Budget): bool = {
-    val sent = numbered({ clock: room.row.clock, work: number }, rows, numberingOf(FAULT))
+    val sent = numbered({ clock: room.row.clock, work: number }, rows, numberingOf(mistake))
     val now = DEVICES.mapBy(id => {
-      val device = spoiled(devices.get(id), newDevices.get(id), FAULT)
+      val device = spoiled(devices.get(id), newDevices.get(id), mistake)
       if (device.page == Live) { ...device, inbox: device.inbox.concat(sent) } else device
     })
     val working = newRoom.row.clock.phase == Work and newRoom.row.clock.running
     all {
+      mistake' = mistake,
       room' = newRoom,
       number' = if (sent == []) number else sent[sent.length() - 1].work,
       devices' = now,
@@ -83,19 +84,22 @@ module pomoduo {
     moves(room, devices.put(id, device), [], newSpent)
 
   /// Everyone is here, with the page open and nothing pressed yet.
-  action init = {
+  action initWith(made: Fault): bool = {
     val everyone = DEVICES.union(OTHERS)
     val start = everyone.fold(newRoom(everyone, LENGTHS), (r, id) =>
       roomHearsIntention(roomOpens(r, id), id, 0))
     all {
+      mistake' = made,
       room' = start,
       number' = 1,
       devices' = DEVICES.mapBy(id =>
-        { ...joins(newDevice(LENGTHS, false), { row: start.row, work: 1 }, FAULT), owes: false }),
+        { ...joins(newDevice(LENGTHS, false), { row: start.row, work: 1 }, made), owes: false }),
       truths' = DEVICES.mapBy(_ => { ran: Map(), drafts: Set(), waiting: Map(), filed: Set() }),
       spent' = { minutes: 0, presses: 0, lines: 0, answers: 0, troubles: 0 },
     }
   }
+
+  action init = initWith(NoFault)
 
   val votes = votesIn(room.members)
 
@@ -117,7 +121,7 @@ module pomoduo {
       device.page == Live,
       takes(device.shown, command),
       spent.presses < BUDGET.presses,
-      deviceMoves(id, presses(device, command, spent.presses + 1, votes, FAULT),
+      deviceMoves(id, presses(device, command, spent.presses + 1, votes, mistake),
         { ...spent, presses: spent.presses + 1 }),
     }
   }
@@ -176,7 +180,7 @@ module pomoduo {
       device.requests != [],
       canFail(device),
       deviceMoves(id, settles({ ...device, requests: device.requests.tail() },
-        device.requests.head().press, FAULT), troubled(device)),
+        device.requests.head().press, mistake), troubled(device)),
     }
   }
 
@@ -190,7 +194,7 @@ module pomoduo {
         or device.inbox.select(held => held.row.press == press) != [],
       canFail(device),
       deviceMoves(id, settles({ ...device, nothings: device.nothings.exclude(Set(press)) },
-        press, FAULT), troubled(device)),
+        press, mistake), troubled(device)),
     }
   }
 
@@ -202,7 +206,7 @@ module pomoduo {
       device.online,
       device.inbox != [],
       deviceMoves(id, receives({ ...device, inbox: device.inbox.tail() },
-        device.inbox.head(), FAULT), spent),
+        device.inbox.head(), mistake), spent),
     }
   }
 
@@ -214,7 +218,7 @@ module pomoduo {
       device.online,
       device.inbox == [],
       deviceMoves(id, settles({ ...device, nothings: device.nothings.exclude(Set(press)) },
-        press, FAULT), spent),
+        press, mistake), spent),
     }
   }
 
@@ -228,9 +232,9 @@ module pomoduo {
       device.inbox != [],
       or { made != [], device.nothings.contains(press) },
       deviceMoves(id,
-        if (made != []) receives(device, made.head(), FAULT)
+        if (made != []) receives(device, made.head(), mistake)
         else settles({ ...device, nothings: device.nothings.exclude(Set(press)) },
-          press, FAULT), spent),
+          press, mistake), spent),
     }
   }
 
@@ -242,7 +246,7 @@ module pomoduo {
   action pageRollsOver(id: str): bool = all {
     devices.get(id).page == Live,
     isDue(devices.get(id).shown),
-    deviceMoves(id, rollsOver(devices.get(id), votes, FAULT), spent),
+    deviceMoves(id, rollsOver(devices.get(id), votes, mistake), spent),
   }
 
   action roomWakesUp = all {
@@ -326,10 +330,10 @@ module pomoduo {
     }),
     {
       val working = room.row.clock.phase == Work and room.row.clock.running
-      val phase = if (COUNT == ByNumber) number else room.work
       def isUp(id) = devices.get(id).page == Live
       def isThere(id) = isUp(id) and devices.get(id).online
       all {
+        mistake' = mistake,
         room' = roomAged(room),
         number' = number,
         devices' = DEVICES.mapBy(id => {
@@ -338,15 +342,15 @@ module pomoduo {
           if (not(working and isUp(id))) device
           else { ...device, ledger: { ...ledger, pomos: ledger.pomos.keys().mapBy(k => {
             val pomo = ledger.pomos.get(k)
-            if (pomo.open and pomo.going) { ...pomo, phases: pomo.phases.union(Set(phase)) }
+            if (pomo.open and pomo.going) { ...pomo, phases: pomo.phases.union(Set(number)) }
             else pomo
           }) } }
         }),
         truths' = DEVICES.mapBy(id => {
           val truth = truths.get(id)
           if (not(working and isThere(id))) truth
-          else { ...truth, ran: truth.ran.put(phase,
-            1 + (if (truth.ran.keys().contains(phase)) truth.ran.get(phase) else 0)) }
+          else { ...truth, ran: truth.ran.put(number,
+            1 + (if (truth.ran.keys().contains(number)) truth.ran.get(number) else 0)) }
         }),
         spent' = { ...spent, minutes: spent.minutes + 1 },
       }
@@ -370,7 +374,7 @@ module pomoduo {
     all {
       device.page == Shut,
       moves(if (device.online) roomOpens(room, id) else room,
-        devices.put(id, if (device.online) joins(device, { row: room.row, work: number }, FAULT) else waits(device)), [], spent),
+        devices.put(id, if (device.online) joins(device, { row: room.row, work: number }, mistake) else waits(device)), [], spent),
     }
   }
 
@@ -579,8 +583,16 @@ module pomoduo {
 
   /// Promise 5: an answer is there only because the person gave it.
   val noAnswerGuessed = DEVICES.forall(id => {
-    val pomos = devices.get(id).ledger.pomos
-    pomos.keys().forall(k => pomos.get(k).finished == pomos.get(k).pressed)
+    val ledger = devices.get(id).ledger
+    ledger.pomos.keys().forall(k => ledger.pomos.get(k).finished
+      .in(Set(NotAnswered, pressedOn(ledger, k))))
+  })
+
+  /// Promise 4: and one that was given is there until the person takes it back.
+  val noAnswerTaken = DEVICES.forall(id => {
+    val ledger = devices.get(id).ledger
+    ledger.pressed.keys().forall(k =>
+      has(ledger, k) and ledger.pomos.get(k).finished == pressedOn(ledger, k))
   })
 
   /// Promise 6: a page that cannot reach the room still shows a card it has.

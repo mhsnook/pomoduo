@@ -17,6 +17,8 @@ module device {
     | AnswerSkipsTheLedger
     // The next intention becomes the intention before work has started.
     | IntentionDoesNotWait
+    // Rule 2: a jump back into work clears the answers of its pomo, as built.
+    | ReopeningClearsAnswers
     // A card left alone until work starts answers itself "Still going".
     | CardAnswersItself
     // A card left alone until work starts takes its pomo with it.
@@ -164,6 +166,10 @@ module device {
     if (fault == CardAnswersItself)
       ignored.fold(after, (device, id) => { ...device, ledger:
         withPomo(ledger, id, { ...ledger.pomos.get(id), finished: SaidStillGoing }) })
+    else if (fault == ReopeningClearsAnswers)
+      openIds(ledger).filter(id => isClosed(was, id)).fold(after, (device, id) =>
+        { ...device, ledger:
+          withPomo(ledger, id, { ...ledger.pomos.get(id), finished: NotAnswered }) })
     else if (fault == IgnoredPomoIsLost)
       ignored.fold(after, (device, id) => { ...device, ledger: without(ledger, id) })
     else if (fault == IntentionReachesFiledPomos and ledger.intention != was.intention)

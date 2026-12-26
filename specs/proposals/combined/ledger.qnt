@@ -22,9 +22,8 @@ module ledger {
     age: int,
     intention: int,
     finished: Finished,
-    // For checking only: what the person last pressed since the pomo was last
-    // open, what it had when it was filed, and the work phases it ran in.
-    pressed: Finished,
+    // For checking only: what it had when it was filed, and the work phases it
+    // ran in.
     filed: { worked: int, intention: int },
     phases: Set[int],
   }
@@ -35,14 +34,18 @@ module ledger {
     // the work phase the intention is for, and so the pomo the card asks about
     at: int,
     intention: int,
+    // the line typed under "Next up", for the pomo after
     nextIntention: int,
+    // For checking only: what the person last pressed for each pomo.
+    pressed: int -> Finished,
   }
 
   /// Whether the device has been watching, or is catching up with a clock that
   /// stopped, if it is stopped, so long ago.
   type Seen = AsItHappens | CatchingUp(int)
 
-  pure val emptyLedger: Ledger = { pomos: Map(), at: 1, intention: 0, nextIntention: 0 }
+  pure val emptyLedger: Ledger = 
+    { pomos: Map(), at: 1, intention: 0, nextIntention: 0, pressed: Map() }
 
   /// A pomo under a minute is dropped when work ends.
   pure val MIN_POMO = 1
@@ -51,7 +54,7 @@ module ledger {
 
   pure def newPomo(intention: int): Pomo = {
     open: true, banked: 0, going: true, since: 0, age: 0, intention: intention,
-    finished: NotAnswered, pressed: NotAnswered,
+    finished: NotAnswered,
     filed: { worked: 0, intention: 0 }, phases: Set(),
   }
 
@@ -85,7 +88,7 @@ module ledger {
   pure def without(ledger: Ledger, id: int): Ledger =
     { ...ledger, pomos: ledger.pomos.keys().exclude(Set(id)).mapBy(k => ledger.pomos.get(k)) }
 
-  /// Files every open pomo but this one, and drops one under a minute. A device
+  /// Files every open pomo but this one, and drops one under a minute with no answer. A device
   /// catching up closes it at the earlier of now and its full length.
   pure def closedBut(ledger: Ledger, keep: int, lengths: Lengths, seen: Seen): Ledger =
     openIds(ledger).exclude(Set(keep)).fold(ledger, (rest, id) => {
@@ -95,7 +98,7 @@ module ledger {
         | CatchingUp(_) => if (pomo.age > lengths.work) pomo.age - lengths.work else 0
       }
       pure val closed = closedAt(pomo, over)
-      if (closed.banked >= MIN_POMO) withPomo(rest, id, closed) else without(rest, id)
+      if (closed.banked >= MIN_POMO or closed.finished != NotAnswered) withPomo(rest, id, closed) else without(rest, id)
     })
 
   /// The clock is before the work phase the intention is for. The intention is the
@@ -104,49 +107,41 @@ module ledger {
   pure def putBack(ledger: Ledger, work: int): Ledger = {
     pure val last = ledger.pomos.keys().filter(id => id <= work)
       .fold(0, (most, id) => if (id > most) id else most)
+    pure val line = if (last != 0) ledger.pomos.get(last).intention else ledger.intention
     {
       ...ledger,
       at: work,
-      intention: if (last != 0) ledger.pomos.get(last).intention else ledger.intention,
-      nextIntention: if (has(ledger, ledger.at)) ledger.nextIntention else ledger.intention,
+      intention: line,
+      nextIntention:
+        if (has(ledger, ledger.at) or ledger.intention == line) ledger.nextIntention
+        else ledger.intention,
     }
   }
+
+  /// What the next pomo starts with, which is what the card shows under "Next up":
+  /// the line typed there, or none after "Finished", or the same again. It is worked
+  /// out from the answer, so an answer writes nothing but itself.
+  pure def upcoming(ledger: Ledger): int =
+    if (ledger.nextIntention != 0) ledger.nextIntention
+    else if (has(ledger, ledger.at) and ledger.pomos.get(ledger.at).finished == SaidFinished) 0
+    else ledger.intention
 
   /// The intention is for this work phase from now on. One that has a pomo already
   /// has its line there, and the next intention stays for the work after it.
-  pure def movedOn(ledger: Ledger, work: int): Ledger = {
-    pure val finished = has(ledger, ledger.at)
-      and ledger.pomos.get(ledger.at).finished == SaidFinished
-    {
-      ...ledger,
-      at: work,
-      intention:
-        if (has(ledger, work)) ledger.pomos.get(work).intention
-        else if (ledger.nextIntention != 0) ledger.nextIntention
-        else if (finished) 0
-        else ledger.intention,
-      nextIntention: if (has(ledger, work)) ledger.nextIntention else 0,
-    }
-  }
+  pure def movedOn(ledger: Ledger, work: int): Ledger =
+    if (has(ledger, work)) { ...ledger, at: work, intention: ledger.pomos.get(work).intention }
+    else { ...ledger, at: work, intention: upcoming(ledger), nextIntention: 0 }
 
-  /// Work is on, or was and is stopped. Its pomo opens, or opens again.
+  /// Work is on, or was and is stopped. Its pomo opens, or opens again with the
+  /// answers it had.
   pure def takenUp(ledger: Ledger, work: int, running: bool, seen: Seen): Ledger = {
     pure val stopped = match seen { | AsItHappens => 0 | CatchingUp(ago) => ago }
-    if (not(has(ledger, work)))
-      if (running) withPomo(ledger, work, newPomo(ledger.intention)) else ledger
-    else {
-      pure val pomo = ledger.pomos.get(work)
-      pure val open =
-        if (pomo.open) pomo
-        else { ...pomo, open: true, finished: NotAnswered, pressed: NotAnswered,
-          intention: ledger.intention }
-      {
-        ...withPomo(ledger, work, if (running) resumed(open) else pausedAt(open, stopped)),
-        nextIntention:
-          if (not(pomo.open) and ledger.nextIntention == ledger.intention) 0
-          else ledger.nextIntention,
-      }
+    if (has(ledger, work)) {
+      pure val pomo = { ...ledger.pomos.get(work), open: true }
+      withPomo(ledger, work, if (running) resumed(pomo) else pausedAt(pomo, stopped))
     }
+    else if (running) withPomo(ledger, work, newPomo(ledger.intention))
+    else ledger
   }
 
   /// The whole of it: the ledger for this clock in this work phase, or in the
@@ -167,20 +162,15 @@ module ledger {
     }
   }
 
-  pure def nextIntentionAfter(pomo: Pomo, nextIntention: int): int =
-    if (pomo.finished == SaidStillGoing and nextIntention == 0) pomo.intention
-    else if (pomo.finished == SaidFinished and nextIntention == pomo.intention) 0
-    else nextIntention
-
-  /// "Did you finish?" answered on any closed pomo, as built.
+  /// "Did you finish?" answered on any closed pomo. Nothing else changes an answer.
   pure def answered(ledger: Ledger, id: int, answer: Finished): Ledger = {
     pure val pomo = ledger.pomos.get(id)
     pure val given = if (pomo.finished == answer) NotAnswered else answer
-    pure val now = { ...pomo, finished: given, pressed: given }
-    { ...withPomo(ledger, id, now), nextIntention:
-        if (id == ledger.at) nextIntentionAfter(now, ledger.nextIntention)
-        else ledger.nextIntention }
+    { ...withPomo(ledger, id, { ...pomo, finished: given }),
+      pressed: ledger.pressed.put(id, given) }
   }
+  pure def pressedOn(ledger: Ledger, id: int): Finished =
+    if (ledger.pressed.keys().contains(id)) ledger.pressed.get(id) else NotAnswered
 
   /// A line typed in the intention box, in this work phase. It takes the place of
   /// a next intention that was waiting for the work to start.

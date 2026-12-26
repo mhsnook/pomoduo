@@ -1,14 +1,11 @@
 /// What each path in `scenarios.qnt` comes to with numbered work phases. A path
 /// that breaks a promise as built and keeps it here expects the promise to hold.
 /// One still broken is a passing test whose name says what goes wrong.
-///
-/// Work phases are counted as the as-built checks count them, so that the two can
-/// be compared, except in the group that says otherwise.
 module combinedTest {
   import work.* from "./work"
   import ledger.* from "./ledger"
   import device.* from "./device"
-  import scenarios(MISTAKE = NoFault, COUNTED = AsTheAppCounts).* from "./scenarios"
+  import scenarios.* from "./scenarios"
 
   // Promise 3, broken as built because the page is not told
 
@@ -102,26 +99,38 @@ module combinedTest {
   })
   run aLineTypedForLaterWorkIsKeptTest =
     nextLineThenBackPastTheWork.expect(nextIntentionOf("you") == 1)
+  // Rule 2: a clock change never touches an answer
+
   /// The second work phase comes by again among the changes it missed, and reopens
-  /// the pomo. As built the answer stays.
-  run anAnswerGivenWithNoConnectionIsTakenBackTest = answersWithNoConnection.expect(and {
-    ledgerOf("you").keys() == Set(1, 2), not(ledgerOf("you").get(2).open),
-    ledgerOf("you").get(2).finished == NotAnswered,
+  /// the pomo. The card for it comes up with the answer it had.
+  run anAnswerGivenWithNoConnectionStaysTest = answersWithNoConnection.expect(and {
+    answersStand, ledgerOf("you").keys() == Set(1, 2),
+    ledgerOf("you").get(2).finished == SaidFinished, cardOf("you") == 2,
   })
-  /// The answer goes, as it does on a jump back into work.
-  run aFailedSkipTakesBackTheAnswerTest = lostSkipAnswered.expect(and {
-    promise3Holds, ledgerOf("you").get(1).open, ledgerOf("you").get(1).finished == NotAnswered,
+  run anAnswerBeforeTheRoomsStaysTest = answerBeforeTheRoom.expect(and {
+    promise3Holds, answersStand, ledgerOf("you").get(1).finished == SaidFinished,
+    cardOf("you") == 1,
+  })
+  run anAnswerStaysWhenTheSkipFailsTest = lostSkipAnswered.expect(and {
+    promise3Holds, answersStand, ledgerOf("you").get(1).open,
+    ledgerOf("you").get(1).finished == SaidFinished,
+  })
+  /// After a jump back and forward the card shows the answer, still "Finished", and
+  /// nothing is under "Next up".
+  run theCardShowsTheAnswerAfterAJumpBackTest = answeredThenBackAndOn.expect(and {
+    promise3Holds, answersStand, cardOf("you") == 1, ledgerOf("you").get(1).banked == 2,
+    ledgerOf("you").get(1).finished == SaidFinished, nextUpOf("you") == 0,
   })
 
-  // Where a work phase begun again counts as one or as two
+  // One number is one pomo
 
-  /// "you" goes back to before the second work phase and into it again. It has one
-  /// number and one pomo. The as-built checks count two work phases, and the app
-  /// makes two pomos.
-  run jumpingBackOutAndInAgainIsOnePomoTest = backOutAndInAgain.expect(and {
-    twoWorkPhasesAreOnePomo, ledgerOf("you").keys() == Set(1, 2),
-  })
-  run jumpingBackTogetherLaterIsOnePomoTest = bothJumpBackLater.expect(and {
-    twoWorkPhasesAreOnePomo, ledgerOf("you").keys() == Set(1, 2),
-  })
+  run jumpingBackOutAndInAgainIsOnePomoTest =
+    backOutAndInAgain.expect(promise3Holds and ledgerOf("you").keys() == Set(1, 2))
+  run jumpingBackTogetherLaterIsOnePomoTest =
+    bothJumpBackLater.expect(promise3Holds and ledgerOf("you").keys() == Set(1, 2))
+
+  // One mistake put in for each rule. The checks have to notice.
+
+  run reopeningClearsAnswersTest =
+    answeredThenBackAndOnWith(ReopeningClearsAnswers).expect(anAnswerIsTaken)
 }

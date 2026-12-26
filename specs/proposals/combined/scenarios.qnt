@@ -6,12 +6,9 @@ module scenarios {
   import ledger.* from "./ledger"
   import device.* from "./device"
 
-  const MISTAKE: Fault
-  const COUNTED: Count
-
   import pomoduo(
     DEVICES = Set("you", "friend"), OTHERS = Set(), LENGTHS = { work: 2, rest: 1 },
-    TAKING_TURNS = false, FAULT = MISTAKE, COUNT = COUNTED,
+    TAKING_TURNS = false,
     BUDGET = { minutes: 20, presses: 20, lines: 20, answers: 20, troubles: 20 }
   ).* from "./pomoduo"
 
@@ -30,7 +27,9 @@ module scenarios {
     pageRollsOver("you").then(pageRollsOver("friend")).then(roomWakesUp).then(bothHear)
 
   /// Work ran a minute and "you" skipped to the break, where the card is up.
-  run cardIsUp = init.then(does("you", start)).then(minutePasses).then(does("you", skip))
+  run cardIsUp = cardIsUpWith(NoFault)
+  run cardIsUpWith(made: Fault): bool =
+    initWith(made).then(does("you", start)).then(minutePasses).then(does("you", skip))
 
   /// "Skip to break" under a minute in, and the request is lost.
   run lostSkipEarly = init.then(does("you", start))
@@ -228,6 +227,19 @@ module scenarios {
     .then(answers("you", 2, SaidFinished)).then(regainsConnection("you"))
     .then(rowArrives("you")).then(rowArrives("you")).then(rowArrives("you"))
 
+  /// Back into work and out again, and the card answered, all before the room has
+  /// answered either press. From `room-boundaries`.
+  run answerBeforeTheRoom = cardIsUp
+    .then(press("you", nudge(-1))).then(press("you", skip))
+    .then(answers("you", 1, SaidFinished))
+    .then(roomAnswers("you")).then(roomAnswers("you")).then(bothHear).then(bothHear)
+
+  /// The card is answered, and then back into work, a minute more, and the break.
+  run answeredThenBackAndOn = answeredThenBackAndOnWith(NoFault)
+  run answeredThenBackAndOnWith(made: Fault): bool = cardIsUpWith(made)
+    .then(answers("you", 1, SaidFinished))
+    .then(does("you", nudge(-1))).then(minutePasses).then(phaseEnds)
+
   // What a run comes to, for the tests to expect.
 
   /// Two of these say nothing until everything has arrived and no phase is due to
@@ -244,12 +256,23 @@ module scenarios {
   val aFriendSeesTheNextIntention = not(friendSeesIntentionOnly)
   val aFriendSeesALineAhead = not(friendSeesNothingAhead)
   val anAnswerIsGuessed = not(noAnswerGuessed)
+  val anAnswerIsTaken = not(noAnswerTaken)
   val aFiledPomoIsChanged = not(ignoringChangesNothing)
   val aFiledPomoIsGone = not(filedStaysFiled)
   val theCardIsGone = not(cardNeedsNoRoom)
   val theClocksDiffer = not(devicesAgree)
   val aPressIsNeverAnswered = not(pressesAreAnswered)
 
+  /// Promises 4 and 5: every answer is as the person left it, and every filed pomo is
+  /// there as it was filed.
+  val answersStand = and {
+    noAnswerGuessed, noAnswerTaken, ignoringChangesNothing, filedStaysFiled,
+  }
+
+  /// The pomo the card on the page asks about, or 0 with no card.
+  def cardOf(id: str): int =
+    if (cardShows(devices.get(id))) askedPomo(devices.get(id).ledger) else 0
+  def nextUpOf(id: str): int = upcoming(devices.get(id).ledger)
   def ledgerOf(id: str): int -> Pomo = devices.get(id).ledger.pomos
   def nextIntentionOf(id: str): int = devices.get(id).ledger.nextIntention
   def friendSees(id: str): int = room.members.get(id).intention

@@ -104,17 +104,17 @@ module flags {
 
   pure val firstBoth: Both = {
     flags: { ...newFlags, of: { ...newFlags.of, wasOpen: true } },
-    half: after(newHalf, ClockMoves(Work), opening), clock: opening,
+    half: halfAfter(newHalf, ClockMoves(Work), opening), clock: opening,
   }
 
   pure def does(both: Both, event: Event): Both = {
     ...both,
     flags: flagsAfter(both.flags, event, both.clock),
-    half: after(both.half, event, both.clock),
+    half: halfAfter(both.half, event, both.clock),
   }
   pure def turns(both: Both, clock: Clock): Both = {
     flags: flagsAfter(both.flags, ClockMoves(both.clock.phase), clock),
-    half: after(both.half, ClockMoves(both.clock.phase), clock),
+    half: halfAfter(both.half, ClockMoves(both.clock.phase), clock),
     clock: clock,
   }
 

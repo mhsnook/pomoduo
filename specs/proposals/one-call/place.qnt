@@ -52,7 +52,7 @@ module place {
 
   /// What the clock asks of a place: a closed call has nobody on it, and a break's
   /// call takes everyone whose mic is ready and who has not hung up.
-  pure def settled(half: Half, clock: Clock): Half = {
+  pure def fitted(half: Half, clock: Clock): Half = {
     pure val open = if (half.place == Closed) { ...half, place: NotOn } else half
     if (not(clock.callOpen)) { ...half, place: Closed }
     else if (open.place == NotOn and clock.phase == Break and micIsReady(half))
@@ -77,7 +77,7 @@ module place {
     }
 
   /// One event, with the clock the device shows after it.
-  pure def after(half: Half, event: Event, clock: Clock): Half = settled(match event {
+  pure def halfAfter(half: Half, event: Event, clock: Clock): Half = fitted(match event {
     // Work after a break is a new session with a new call, if the call is open.
     | ClockMoves(from) =>
         if (from == Break and clock.phase == Work) { ...half, place: Closed } else half

@@ -62,12 +62,16 @@ module oneCall {
   pure def onIt(page: Page): bool = page.open and isOn(page.half)
 
   pure def does(page: Page, event: Event): Page =
-    { ...page, half: after(page.half, event, page.shown) }
+    { ...page, half: halfAfter(page.half, event, page.shown) }
 
   pure def shows(page: Page, clock: Clock): Page =
     does({ ...page, shown: clock }, ClockMoves(page.shown.phase))
 
-  pure def saysAgain(page: Page): Page = if (onIt(page)) { ...page, told: Unsaid } else page
+  /// The room has this page's member off the call now, whatever it was told before. So
+  /// a page that is on says so, and one with a word still on its way says where it is
+  /// once that is answered.
+  pure def startsAfresh(page: Page): Page =
+    { ...page, told: if (onIt(page) or page.waiting) Unsaid else ToldOff }
 
   /// A clock row reaches a page.
   def hearsRow(page: Page, wasOpen: bool, clock: Clock): Page =
@@ -75,14 +79,14 @@ module oneCall {
     else if (not(page.online)) { ...page, missed: page.missed.append(clock) }
     else {
       pure val now = shows(page, clock)
-      if (rules.againWhenOpen and not(wasOpen) and clock.callOpen) saysAgain(now) else now
+      if (rules.againWhenOpen and not(wasOpen) and clock.callOpen) startsAfresh(now) else now
     }
 
   /// A page's socket opens, once it has heard every row it missed.
   def greets(page: Page): Page = {
     pure val caughtUp = page.missed.foldl({ ...page, missed: [] }, (now, clock) => shows(now, clock))
     if (rules.greeting == SaysOffToo) { ...caughtUp, told: Unsaid }
-    else if (rules.greeting == SaysWhereItIs) saysAgain(caughtUp)
+    else if (rules.greeting == SaysWhereItIs) startsAfresh(caughtUp)
     else caughtUp
   }
 

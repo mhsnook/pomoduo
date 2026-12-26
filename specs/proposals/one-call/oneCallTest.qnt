@@ -25,6 +25,8 @@ module oneCallTest {
     wordFromTheLastCall(AS_BUILT).expect(theHalvesAreApart)
   run asBuiltASecondTabChangesNothingTest =
     secondTab(AS_BUILT).expect(theHalvesAgree)
+  run asBuiltHangingUpInOneTabTakesYouOffInBothTest =
+    hangUpInOneTab(AS_BUILT).expect(theHalvesAreApart)
 
   // Idea 2 on its own: everything again on each new socket
 
@@ -77,6 +79,9 @@ module oneCallTest {
   /// Still open. The new page does not know of the old one's word.
   run aWordFromBeforeAReloadLeavesTheHalvesApartTest =
     wordFromBeforeAReload(PROPOSAL).expect(theHalvesAreApart)
+  /// Still open, as built and here. A member has one place, however many pages.
+  run hangingUpInOneTabTakesYouOffInBothTest =
+    hangUpInOneTab(PROPOSAL).expect(theHalvesAreApart)
 }
 
 /// The proposal with one mistake in it. The check has to notice.

@@ -5,16 +5,20 @@ import { cn } from '../lib/format'
 
 const TRANSPORT = {
 	play: {
-		button: 'w-18',
-		row: 'h-18',
-		circle: 'size-18 bg-[var(--pomo-accent)] text-black',
+		button: 'w-16 sm:w-18',
+		row: 'h-16 sm:h-18',
+		circle: 'size-16 bg-[var(--pomo-accent)] text-black sm:size-18',
 	},
 	round: {
-		button: 'w-18',
-		row: 'h-18',
-		circle: 'size-12 border border-side-edge bg-side-row',
+		button: 'w-12 sm:w-18',
+		row: 'h-16 sm:h-18',
+		circle: 'size-12 border border-side-outline bg-side-row',
 	},
-	quiet: { button: 'w-18 sm:w-24', row: 'h-11 sm:h-18', circle: 'size-11' },
+	quiet: {
+		button: 'w-18 max-sm:order-1 sm:w-24',
+		row: 'h-11 sm:h-18',
+		circle: 'size-11',
+	},
 }
 
 /** One of the controls under the clock: a round button with its name beneath. */
@@ -75,7 +79,7 @@ export function HeaderButton({
 			type="button"
 			data-testid={testId}
 			onClick={onClick}
-			className="border-side-edge bg-side-row flex min-h-11 cursor-pointer items-center gap-2 rounded-[9px] border px-4 text-[15px] font-medium"
+			className="border-side-outline bg-side-row flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-2 rounded-[9px] border px-4 text-[15px] whitespace-nowrap max-sm:px-2.5 font-medium"
 		>
 			{children}
 		</button>
@@ -127,7 +131,7 @@ export function SideLink({
 			aria-label={label}
 			title={title}
 			onClick={onClick}
-			className="text-side-link shrink-0 text-[13px] hover:underline"
+			className="text-side-link shrink-0 text-[13px] hover:underline max-lg:-my-3 max-lg:min-h-11 max-lg:min-w-11"
 		>
 			{children}
 		</button>
@@ -232,7 +236,7 @@ export function Toggle({
 	onChange: (v: boolean) => void
 }) {
 	return (
-		<label className="font-ui flex cursor-pointer items-start gap-3 text-sm">
+		<label className="font-ui flex cursor-pointer items-start gap-3 text-sm max-lg:py-2.5">
 			<input
 				id={testId}
 				data-testid={testId}
@@ -265,12 +269,12 @@ export function Modal({
 	}, [onDismiss])
 	return (
 		<div data-testid={testId} className="modal modal-open" role="dialog">
-			<div className="modal-box flex flex-col gap-4">
+			<div className="modal-box flex max-h-dvh flex-col gap-4">
 				<button
 					type="button"
 					onClick={onDismiss}
 					aria-label="Dismiss"
-					className="btn btn-circle btn-ghost btn-sm absolute top-2 right-2"
+					className="btn btn-circle btn-ghost lg:btn-sm absolute top-2 right-2"
 				>
 					✕
 				</button>

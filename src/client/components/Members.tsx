@@ -26,6 +26,7 @@ export function Avatar({ member, large }: { member: Member; large?: boolean }) {
 			className={cn(
 				'flex flex-none items-center justify-center rounded-full font-bold',
 				large ? 'ring-on-call size-[34px] text-sm ring-2' : 'size-[26px] text-xs',
+				!member.here && 'grayscale',
 			)}
 		>
 			{initialOf(member.name)}
@@ -91,7 +92,7 @@ function IntentionLine({
 		return (
 			<span
 				className={cn(
-					'text-pretty',
+					'text-pretty wrap-anywhere',
 					callOpen ? 'text-side-muted text-[13px]' : 'text-side-text text-sm',
 				)}
 			>
@@ -105,9 +106,11 @@ function IntentionLine({
 				type="button"
 				data-testid="set-intention"
 				onClick={onSetIntention}
-				className="text-side-link border-side-link/50 self-start border-b border-dashed pb-px text-sm"
+				className="text-side-link flex items-center self-start text-sm max-lg:min-h-11"
 			>
-				＋ set your task
+				<span className="border-side-link/50 border-b border-dashed pb-px">
+					＋ set your task
+				</span>
 			</button>
 		)
 	return <span className="text-side-muted text-sm italic">no task</span>
@@ -146,7 +149,7 @@ export function Members({
 	const count = callOpen ? `${call.onCount} of ${here} on the call` : String(here)
 
 	return (
-		<section data-testid="members" className="flex flex-col gap-2.5">
+		<section data-testid="members" className="flex flex-col gap-2.5 max-lg:order-8">
 			<SideHeading>
 				{doing} · {count}
 			</SideHeading>
@@ -163,13 +166,17 @@ export function Members({
 								lit
 									? 'bg-side-row-on shadow-[inset_2px_0_0_var(--color-on-call)]'
 									: 'bg-side-row',
-								!member.here && 'opacity-50',
 							)}
 						>
 							<Avatar member={member} />
 							<div className="flex min-w-0 flex-1 flex-col gap-0.5">
 								<span className="flex items-baseline gap-2">
-									<span className="text-side-strong truncate text-[15px] font-medium">
+									<span
+										className={cn(
+											'truncate text-[15px] font-medium',
+											member.here ? 'text-side-strong' : 'text-side-muted',
+										)}
+									>
 										{displayName(member.name)}
 									</span>
 									{isYou && <span className="text-side-muted text-xs">you</span>}

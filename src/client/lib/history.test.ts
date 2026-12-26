@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+	answerWords,
 	averageWeek,
 	mondayOf,
 	nearestOnTask,
@@ -382,5 +383,25 @@ describe('nearestOnTask', () => {
 			'fully',
 			'fully',
 		])
+	})
+})
+
+describe('answerWords', () => {
+	const pomo = plain[0]
+
+	it('says each answer given, finishing first', () => {
+		expect(answerWords({ ...pomo, finished: true, onTask: 'fully' })).toEqual([
+			'Finished',
+			'Fully on task',
+		])
+		expect(answerWords({ ...pomo, finished: false, onTask: undefined })).toEqual([
+			'Still going',
+		])
+	})
+
+	it('says nothing for a pomo that was not answered, even one marked confirmed', () => {
+		expect(
+			answerWords({ ...pomo, confirmed: true, finished: undefined, onTask: undefined }),
+		).toEqual([])
 	})
 })

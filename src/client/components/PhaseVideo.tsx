@@ -106,7 +106,7 @@ export function PhaseVideo({
 				<summary
 					id={`${phase}-playlist-toggle`}
 					data-testid={`${phase}-playlist-toggle`}
-					className="flex cursor-pointer list-none flex-wrap items-baseline justify-between gap-x-3 px-0.5"
+					className="flex cursor-pointer list-none flex-wrap items-baseline justify-between gap-x-3 px-0.5 max-lg:min-h-11 max-lg:content-center"
 				>
 					<span className="text-side-muted min-w-44 flex-1 truncate">
 						{PLAYLIST_HEADING[phase]}
@@ -134,7 +134,7 @@ export function PhaseVideo({
 									aria-label={`Play this one next: ${titleOf(id)}`}
 									aria-current={i === pos}
 									onClick={() => onSelectTrack(i)}
-									className="flex min-h-[35px] min-w-0 cursor-pointer flex-1 items-center gap-2 px-2 text-left"
+									className="flex min-h-[35px] min-w-0 cursor-pointer max-lg:min-h-11 flex-1 items-center gap-2 px-2 text-left"
 								>
 									<Play
 										className={cn(
@@ -150,7 +150,7 @@ export function PhaseVideo({
 									data-testid={`${phase}-playlist-remove-${i}`}
 									aria-label={`Remove: ${titleOf(id)}`}
 									onClick={() => remove(i)}
-									className="text-side-muted hover:text-side-strong grid size-[35px] shrink-0 cursor-pointer place-items-center"
+									className="text-side-muted hover:text-side-strong grid size-[35px] shrink-0 cursor-pointer place-items-center max-lg:size-11"
 								>
 									<X className="size-4" />
 								</button>
@@ -174,13 +174,13 @@ export function PhaseVideo({
 								setDraft(e.target.value)
 								setInvalid(false)
 							}}
-							className="border-side-edge placeholder:text-side-muted min-h-[38px] min-w-0 flex-1 rounded-[7px] border px-2.5"
+							className="border-side-outline placeholder:text-side-muted min-h-[38px] min-w-0 flex-1 rounded-[7px] border px-2.5 max-lg:min-h-11 max-lg:text-base"
 						/>
 						<button
 							type="submit"
 							id={`${phase}-playlist-add`}
 							data-testid={`${phase}-playlist-add`}
-							className="border-side-edge cursor-pointer rounded-[7px] border px-3 font-medium"
+							className="border-side-outline cursor-pointer rounded-[7px] border px-3 font-medium max-lg:min-w-11"
 						>
 							Add
 						</button>

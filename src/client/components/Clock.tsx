@@ -1,7 +1,7 @@
 import { type Ref, useEffect, useState } from 'react'
 
 import type { Clock as ClockState } from '../../shared/clock'
-import { formatClock } from '../lib/format'
+import { cn, formatClock } from '../lib/format'
 import { secondsOf } from '../lib/server-time'
 
 /** The whole seconds left on the clock, by server time, ticking while it runs. */
@@ -17,6 +17,27 @@ export function useClockSeconds(clock: ClockState, serverNow: () => number) {
 	}, [clock, serverNow])
 
 	return seconds
+}
+
+/** The time left in the header, for when the big countdown is out of view on a small screen. */
+export function HeaderClock({
+	clock,
+	serverNow,
+	isBreak,
+}: {
+	clock: ClockState
+	serverNow: () => number
+	isBreak: boolean
+}) {
+	return (
+		<span
+			data-testid="header-clock"
+			role="timer"
+			className="text-[22px] font-bold tabular-nums max-sm:text-xl lg:hidden"
+		>
+			{isBreak ? '💃' : '🍅'} {formatClock(useClockSeconds(clock, serverNow))}
+		</span>
+	)
 }
 
 /** The big countdown, lifted from pomodance. It reads server time, never the wall clock. */
@@ -41,7 +62,10 @@ export function Clock({
 			ref={ref}
 			data-testid="clock"
 			role="timer"
-			className="pomo-clock leading-none font-medium tabular-nums"
+			className={cn(
+				'pomo-clock leading-none font-medium tabular-nums',
+				text.length > '99:59'.length && 'is-long',
+			)}
 		>
 			{text}
 		</div>

@@ -28,7 +28,10 @@ export const Ledger = memo(function Ledger({
 	const filed = pomos.filter((p) => p.day === day)
 
 	return (
-		<section data-testid="ledger" className="mt-auto flex flex-col gap-2.5">
+		<section
+			data-testid="ledger"
+			className="mt-auto flex flex-col gap-2.5 max-lg:order-10"
+		>
 			<SideHeading>
 				{day === today ? 'Today' : dayLabel(day)} · {summarize(filed)}
 			</SideHeading>
@@ -69,7 +72,7 @@ function PomoList({ pomos, onEdit }: { pomos: Pomo[]; onEdit: (pomo: Pomo) => vo
 							id={`ledger-edit-${p.id}`}
 							title={`${fmtTime(p.start)} – ${p.end ? `${fmtTime(p.end)} · ${workedMinutes(p)}m` : 'now'}`}
 							onClick={() => onEdit(p)}
-							className="hover:bg-side-row flex w-full items-center gap-2.5 px-0.5 py-2 text-left"
+							className="hover:bg-side-row flex w-full items-center gap-2.5 px-0.5 py-2 text-left max-lg:min-h-11"
 						>
 							<span className="sr-only">Edit the pomo: </span>
 							<span

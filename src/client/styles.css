@@ -64,6 +64,8 @@
 	--color-neutral: oklch(28% 0.02 310);
 	--color-neutral-content: oklch(95% 0.01 310);
 
+	--color-error: oklch(70% 0.17 27);
+
 	--radius-selector: 0.4rem;
 	--radius-field: 0.4rem;
 	--radius-box: 0.6rem;
@@ -82,11 +84,13 @@
 
 	/* The side column's palette, for work, which the main column shares. Each
 	   break below repaints it by setting the same variables, which the utilities
-	   read at use. */
+	   read at use. A panel has an edge; a control has an outline, at 3:1 or more
+	   against what is behind it. */
 	--color-side-row: #10222e;
 	--color-side-row-on: #10222e;
 	--color-side-pop: #10222e;
 	--color-side-edge: #1e3644;
+	--color-side-outline: #527487;
 	--color-side-rule: #162c39;
 	--color-side-muted: #7d97a4;
 	--color-side-text: #a8c0cc;
@@ -170,6 +174,7 @@ body {
 	--color-side-row-on: rgb(0 0 0 / 0.3);
 	--color-side-pop: #3b2a52;
 	--color-side-edge: rgb(255 255 255 / 0.3);
+	--color-side-outline: rgb(255 255 255 / 0.65);
 	--color-side-rule: rgb(255 255 255 / 0.2);
 	--color-side-muted: rgb(255 255 255 / 0.85);
 	--color-side-text: #fff;
@@ -204,13 +209,14 @@ body {
 	background: #5a1d9a;
 }
 
-/* The colours repeat halfway along, so sliding it by half loops unseen. */
+/* The colours repeat halfway along, so sliding it by half loops unseen. All of
+   them pass under all of the text, so each keeps 4.5:1 with every text colour. */
 .pomo-ground > .is-dance::before {
 	content: '';
 	position: absolute;
 	inset: 0 auto 0 0;
 	width: 400%;
-	background: linear-gradient(90deg, #b3166a, #b34a08, #0c7872, #5a1d9a, #b3166a);
+	background: linear-gradient(90deg, #b3166a, #a64406, #0a6b66, #5a1d9a, #b3166a);
 	background-size: 50% 100%;
 	animation: pomo-floor 16s linear infinite;
 }
@@ -229,6 +235,24 @@ body {
 
 .pomo.is-break .pomo-clock {
 	font-size: clamp(4rem, min(13vw, 24vh), 7rem);
+}
+
+/* On a phone the clock shares its row with the play button. */
+@media (width < 40rem) {
+	.pomo .pomo-clock,
+	.pomo.is-break .pomo-clock {
+		font-size: min(15vw, 4.125rem);
+		line-height: 4rem;
+	}
+
+	/* 100 minutes or more */
+	.pomo .pomo-clock.is-long {
+		font-size: min(12vw, 3.5rem);
+	}
+
+	.pomo .pomo-intention::placeholder {
+		font-size: 1.125rem;
+	}
 }
 
 .pomo.is-dance .pomo-clock {
@@ -253,7 +277,7 @@ body {
 .pomo-intention {
 	width: 100%;
 	padding: 11px 16px;
-	border: 1px solid var(--color-side-edge);
+	border: 1px solid var(--color-side-outline);
 	border-radius: 11px;
 	background: var(--color-side-row);
 	color: inherit;
@@ -275,6 +299,20 @@ body {
 	outline: none;
 	border-color: var(--pomo-accent);
 	box-shadow: 0 0 0 4px color-mix(in oklab, var(--pomo-accent) 25%, transparent);
+}
+
+/* The dialogs' fields. Their own outline is too faint to see. */
+.pomo :is(.input, .select, .textarea):not(:focus) {
+	--input-color: color-mix(in oklab, var(--color-base-content) 50%, transparent);
+}
+
+/* On a small screen fields and buttons are 44px tall, and a field's text is
+   16px, because a phone zooms in on anything smaller. */
+@media (width < 64rem) {
+	.pomo {
+		--size-field: 0.275rem;
+		--font-size-min: 1rem;
+	}
 }
 
 /* ---- less motion: the setting, and the system's ---- */
@@ -322,8 +360,9 @@ body {
 	--pomo-accent: #57d3ad;
 	--color-side-row: #162924;
 	--color-side-row-on: #1c3630;
-	--color-side-pop: #162924;
+	--color-side-pop: #07120f;
 	--color-side-edge: #26473f;
+	--color-side-outline: #578879;
 	--color-side-rule: #1e3a33;
 	--color-side-muted: #7fa398;
 	--color-side-text: #cfe0da;

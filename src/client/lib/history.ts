@@ -2,6 +2,7 @@
  * The ledger as the History views read it: one week, or an average of several.
  * Weeks run Monday to Sunday, in work days, and are named by their Monday.
  */
+import { capitalized } from './format'
 import { byStart, type OnTask, type Pomo, workedOf } from './ledger'
 
 /** The most weeks the average looks at, and the fewest it leaves one out of. */
@@ -87,6 +88,14 @@ export const ON_TASK_WORDS: Record<OnTask, string> = {
 	barely: 'barely on task',
 	mostly: 'mostly on task',
 	fully: 'fully on task',
+}
+
+/** The answers a pomo was given, in words. An unanswered question has none. */
+export function answerWords({ finished, onTask }: Pomo) {
+	const words: string[] = []
+	if (finished !== undefined) words.push(finished ? 'Finished' : 'Still going')
+	if (onTask) words.push(capitalized(ON_TASK_WORDS[onTask]))
+	return words
 }
 
 const ON_TASK_SCORE: Record<OnTask, number> = { barely: 1, mostly: 2, fully: 3 }

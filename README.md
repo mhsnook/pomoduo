@@ -18,8 +18,8 @@ pnpm deploy   # build and deploy the Worker
 
 ## Browsers
 
-Built and tested for desktop Chromium. Safari, iOS, and mobile are out of
-scope — see [Browsers](tree/architecture.md#browsers) for why, and for what to
+Built and tested for desktop Chromium. The layout holds on a phone, but Safari,
+iOS, and calls and background sound on a phone are out of scope — see [Browsers](tree/architecture.md#browsers) for why, and for what to
 look at first if that changes.
 
 ## The call

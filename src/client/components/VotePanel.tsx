@@ -31,8 +31,8 @@ export function VotePanel({
 	const { bank } = clock.tally
 
 	return (
-		<section data-testid="vote" className="flex flex-col gap-2.5">
-			<div className="flex items-baseline justify-between gap-2">
+		<section data-testid="vote" className="flex flex-col gap-2.5 max-lg:order-4">
+			<div className="flex items-baseline justify-between gap-2 max-lg:items-center">
 				<SideHeading>Vote for the next break</SideHeading>
 				<button
 					type="button"
@@ -40,9 +40,11 @@ export function VotePanel({
 					aria-label="How the vote works"
 					popoverTarget="vote-rules-text"
 					style={{ anchorName: '--vote-rules' }}
-					className="border-side-edge text-side-muted flex size-4 cursor-pointer items-center justify-center rounded-full border text-[10px]"
+					className="text-side-muted grid cursor-pointer place-items-center max-lg:-my-2 max-lg:size-11"
 				>
-					?
+					<span className="border-side-outline grid size-4 place-items-center rounded-full border text-[10px] max-lg:size-6 max-lg:text-sm">
+						?
+					</span>
 				</button>
 				<div
 					id="vote-rules-text"
@@ -78,7 +80,7 @@ export function VotePanel({
 								'flex flex-1 flex-col items-center gap-0.5 rounded-[9px] border pt-[11px] pb-[9px]',
 								yours
 									? 'border-side-link bg-side-row-on'
-									: 'border-side-edge bg-side-row',
+									: 'border-side-outline bg-side-row',
 							)}
 						>
 							<span className="text-side-strong text-[15px] font-medium">

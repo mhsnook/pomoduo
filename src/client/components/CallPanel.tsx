@@ -21,7 +21,7 @@ function AllowMic({ call, children }: { call: CallState; children: ReactNode }) 
 				data-testid="allow-mic"
 				onClick={call.ask}
 				disabled={call.asking}
-				className="text-side-link inline-flex items-center gap-1 font-medium hover:underline disabled:opacity-60"
+				className="text-side-link inline-flex items-center gap-1 font-medium hover:underline disabled:opacity-60 max-lg:min-h-11"
 			>
 				<Mic className="size-3.5" />
 				{call.asking ? 'Asking…' : 'Allow the mic'}
@@ -112,7 +112,7 @@ function OnCallControls({ call }: { call: CallState }) {
 					data-testid="hang-up"
 					onClick={call.hangUp}
 					className={cn(
-						'btn border-side-edge text-side-text h-auto rounded-[9px] bg-transparent py-3 text-[15px] font-medium',
+						'btn border-side-outline text-side-text h-auto rounded-[9px] bg-transparent py-3 text-[15px] font-medium',
 						call.listening ? 'flex-1' : 'flex-none px-4',
 					)}
 				>
@@ -189,7 +189,7 @@ function JoinControls({ call, you }: { call: CallState; you: string }) {
 					'btn h-auto rounded-[9px] py-3.5 text-base font-bold',
 					call.ringing
 						? 'bg-call text-call-ink border-transparent'
-						: 'border-side-edge text-side-strong bg-transparent',
+						: 'border-side-outline text-side-strong bg-transparent',
 				)}
 			>
 				<Phone className="size-4" />
@@ -226,7 +226,7 @@ export function CallPanel({ call, you }: { call: CallState; you: string }) {
 		<section
 			data-testid="call"
 			className={cn(
-				'flex flex-col gap-3.5 rounded-[11px] border p-4',
+				'flex flex-col gap-3.5 rounded-[11px] border p-4 max-lg:order-1',
 				call.onCall
 					? 'border-on-call bg-on-call-ground'
 					: call.ringing

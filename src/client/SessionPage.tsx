@@ -7,6 +7,7 @@ import {
 	Plus,
 	Rewind,
 	RotateCcw,
+	Settings as SettingsIcon,
 	SkipForward,
 } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react'
@@ -23,11 +24,13 @@ import {
 import type { ClockRow } from '../shared/schema'
 import { Clock } from './components/Clock'
 import { Ledger } from './components/Ledger'
+import { PhaseGround } from './components/PhaseGround'
 import { PhaseVideo } from './components/PhaseVideo'
 import { EditPomoDialog, ReviewDialog } from './components/PomoDialogs'
 import { SideColumn } from './components/SideColumn'
 import {
 	clampMinutes,
+	HeaderButton,
 	IntentionInput,
 	Modal,
 	SettingInput,
@@ -294,6 +297,7 @@ function Session({
 		day: askRollover,
 		name: askName,
 	})
+	const clockRef = useRef<HTMLDivElement>(null)
 	const [playersReady, setPlayersReady] = useState(0)
 	const [musicBlocked, setMusicBlocked] = useState(false)
 
@@ -558,104 +562,60 @@ function Session({
 				settings.lessMotion && 'is-calm',
 			)}
 		>
+			<PhaseGround
+				ground={isBreak ? clock.breakKind : 'work'}
+				clockRef={clockRef}
+				lessMotion={settings.lessMotion}
+			/>
 			<div className="grid flex-1 gap-6 p-6 lg:grid-cols-[1fr_20rem]">
-				<div className="pomo-column mx-auto flex w-full max-w-4xl flex-col gap-6">
-					<header className="flex items-start justify-between gap-4">
-						<div className="flex flex-col gap-1">
-							<h1 className="font-display text-3xl">
-								{isYap ? '💬 yap break' : isBreak ? '💃 break time 🕺' : '🍅 pomoduo'}
-							</h1>
-							<p className="font-ui text-sm opacity-70">
-								{status === 'connecting'
-									? 'Joining the session…'
-									: 'A pomodoro timer for coworking with a friend.'}
-							</p>
-						</div>
-						<div className="flex shrink-0 items-center gap-2">
-							<button
-								type="button"
-								data-testid="invite-button"
-								onClick={copyInvite}
-								className="btn btn-ghost btn-sm font-ui"
-								title="Copy a link to this session"
-							>
+				<div className="mx-auto flex w-full max-w-4xl min-w-0 flex-col items-center gap-5">
+					<header className="flex w-full items-center justify-between gap-2.5">
+						<h1 className="text-[22px] font-bold tracking-tight">🍅 pomoduo</h1>
+						<div className="flex shrink-0 gap-2.5">
+							<HeaderButton testId="invite-button" onClick={copyInvite}>
 								<LinkIcon className="size-4" />
 								{copied ? 'Link copied' : 'Invite'}
-							</button>
-							<button
-								type="button"
-								data-testid="settings-button"
-								aria-label="Settings"
-								title="Settings"
+							</HeaderButton>
+							<HeaderButton
+								testId="settings-button"
 								onClick={() => setShowSettings(true)}
-								className="btn btn-circle btn-ghost text-xl"
 							>
-								⚙
-							</button>
+								<SettingsIcon className="size-4" />
+								<span className="max-sm:sr-only">Settings</span>
+							</HeaderButton>
 						</div>
 					</header>
 
-					{isYap && (
-						<p data-testid="yap-note" className="font-ui text-center text-lg opacity-80">
-							No music this break. Talk it through.
-						</p>
-					)}
-					{isBreak && !isYap && (
-						<div className="pomo-dancers" aria-hidden>
-							{['💃', '🪩', '🕺', '✨', '💃', '🪩', '🕺'].map((d, i) => (
-								<span key={i}>{d}</span>
-							))}
+					{!isBreak && (
+						<div className="w-full max-w-[640px]">
+							<IntentionInput
+								testId="intention-input"
+								label="What are you working on?"
+								value={intention}
+								onChange={updateIntention}
+								onEnter={enterStarts ? () => press({ type: 'start' }) : undefined}
+								placeholder="one line about what you’ll do"
+							/>
 						</div>
 					)}
 
 					<div
 						data-testid="timer-controls"
-						className="pomo-controls flex flex-col items-center gap-4 pt-4 pb-8"
+						className="flex w-full flex-col items-center gap-2"
 					>
-						{!isBreak && (
-							<div className="w-full max-w-xl">
-								<IntentionInput
-									testId="intention-input"
-									label={`Intention for this pomo${enterStarts ? (idle ? ' — enter to start' : ' — enter to resume') : ''}`}
-									value={intention}
-									onChange={updateIntention}
-									onEnter={enterStarts ? () => press({ type: 'start' }) : undefined}
-									placeholder="what are you going to do?"
-								/>
-							</div>
-						)}
-						<div className="flex items-center justify-center gap-4">
-							<Clock clock={clock} serverNow={connection.serverNow} isBreak={isBreak} />
-							<div className="flex flex-col gap-2">
-								<TransportButton
-									id="pomo-longer"
-									testId="longer-button"
-									label="Longer"
-									title="Make this a minute longer"
-									onClick={() => press({ type: 'stretch', deltaMs: STRETCH_MS })}
-									className="size-8 border border-current/30"
-								>
-									<Plus className="size-5" />
-								</TransportButton>
-								<TransportButton
-									id="pomo-shorter"
-									testId="shorter-button"
-									label="Shorter"
-									title="Make this a minute shorter"
-									onClick={() => press({ type: 'stretch', deltaMs: -STRETCH_MS })}
-									className="size-8 border border-current/30"
-								>
-									<Minus className="size-5" />
-								</TransportButton>
-							</div>
-						</div>
-						<div className="flex items-center justify-center gap-3">
+						<Clock
+							ref={clockRef}
+							clock={clock}
+							serverNow={connection.serverNow}
+							isBreak={isBreak}
+						/>
+						<div className="flex flex-wrap items-start justify-center gap-1">
 							<TransportButton
 								id="pomo-reset"
 								testId="reset-button"
 								label="Start over"
+								look="quiet"
 								onClick={() => press({ type: 'reset' })}
-								className="size-11"
 							>
 								<RotateCcw className="size-5" />
 							</TransportButton>
@@ -663,33 +623,50 @@ function Session({
 								id="pomo-back"
 								testId="back-button"
 								label="Back a minute"
-								title="Back a minute, music and all"
+								look="quiet"
 								onClick={() => press({ type: 'nudge', deltaMs: -JUMP_MS })}
-								className="size-11"
 							>
 								<Rewind className="size-5" />
 							</TransportButton>
-							<TransportButton
-								id="pomo-start"
-								testId="start-button"
-								label={running ? 'Pause' : 'Start'}
-								title={running ? 'Pause' : idle ? 'Start' : 'Resume'}
-								onClick={() => press({ type: running ? 'pause' : 'start' })}
-								className="size-16 border-0 bg-[var(--pomo-accent)] text-black hover:scale-105 hover:bg-[var(--pomo-accent)]"
-							>
-								{running ? (
-									<Pause className="size-7 fill-current" />
-								) : (
-									<Play className="size-7 fill-current" />
-								)}
-							</TransportButton>
+							<div className="flex justify-center gap-1 max-sm:order-first max-sm:w-full">
+								<TransportButton
+									id="pomo-shorter"
+									testId="shorter-button"
+									label="Shorter"
+									look="round"
+									onClick={() => press({ type: 'stretch', deltaMs: -STRETCH_MS })}
+								>
+									<Minus className="size-5" />
+								</TransportButton>
+								<TransportButton
+									id="pomo-start"
+									testId="start-button"
+									label={running ? 'Pause' : idle ? 'Start' : 'Resume'}
+									look="play"
+									onClick={() => press({ type: running ? 'pause' : 'start' })}
+								>
+									{running ? (
+										<Pause className="size-7 fill-current" />
+									) : (
+										<Play className="size-7 fill-current" />
+									)}
+								</TransportButton>
+								<TransportButton
+									id="pomo-longer"
+									testId="longer-button"
+									label="Longer"
+									look="round"
+									onClick={() => press({ type: 'stretch', deltaMs: STRETCH_MS })}
+								>
+									<Plus className="size-5" />
+								</TransportButton>
+							</div>
 							<TransportButton
 								id="pomo-forward"
 								testId="forward-button"
 								label="Forward a minute"
-								title="Forward a minute, music and all"
+								look="quiet"
 								onClick={() => press({ type: 'nudge', deltaMs: JUMP_MS })}
-								className="size-11"
 							>
 								<FastForward className="size-5" />
 							</TransportButton>
@@ -697,16 +674,24 @@ function Session({
 								id="pomo-switch"
 								testId="switch-button"
 								label={isBreak ? 'Back to work' : 'Skip to break'}
+								look="quiet"
 								onClick={() => press({ type: 'skip' })}
-								className="size-11"
 							>
 								<SkipForward className="size-5" />
 							</TransportButton>
 						</div>
-						<p data-testid="last-change" className="font-ui min-h-5 text-xs opacity-60">
-							{lastChange ? describe(lastChange) : ''}
+						<p data-testid="last-change" className="text-side-muted min-h-[22px] text-sm">
+							{status === 'connecting'
+								? 'Joining the session…'
+								: lastChange && describe(lastChange)}
 						</p>
 					</div>
+
+					{isYap && (
+						<p data-testid="yap-note" className="text-side-text text-center">
+							No music this break. Talk it through.
+						</p>
+					)}
 
 					{showMusicBlocked && (
 						<div
@@ -728,12 +713,12 @@ function Session({
 						</div>
 					)}
 
-					<section className="grid items-start gap-4 md:grid-cols-3">
+					<section className="flex w-full max-w-[760px] flex-col gap-4 md:flex-row md:items-start">
 						{PHASES.map((p) => (
 							<PhaseVideo
 								key={p}
 								phase={p}
-								active={phase === p}
+								large={phase === p && !isYap}
 								playing={phase === p && running}
 								videos={settings.videos[p]}
 								index={tracks[p].index}
@@ -828,7 +813,7 @@ function Session({
 					<Toggle
 						testId="less-motion-toggle"
 						label="Less motion"
-						hint="Calmer colours and no wobbling while the dance music plays."
+						hint="Calmer colours, and no swaying or spreading."
 						checked={settings.lessMotion}
 						onChange={(v) => updateSettings({ lessMotion: v })}
 					/>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { type Ref, useEffect, useState } from 'react'
 
 import type { Clock as ClockState } from '../../shared/clock'
 import { formatClock } from '../lib/format'
@@ -21,10 +21,12 @@ export function useClockSeconds(clock: ClockState, serverNow: () => number) {
 
 /** The big countdown, lifted from pomodance. It reads server time, never the wall clock. */
 export function Clock({
+	ref,
 	clock,
 	serverNow,
 	isBreak,
 }: {
+	ref?: Ref<HTMLDivElement>
 	clock: ClockState
 	serverNow: () => number
 	isBreak: boolean
@@ -36,9 +38,10 @@ export function Clock({
 
 	return (
 		<div
+			ref={ref}
 			data-testid="clock"
-			className="pomo-clock font-display text-[clamp(4rem,min(20vw,24vh),11rem)] leading-none font-bold tabular-nums"
-			aria-live="polite"
+			role="timer"
+			className="pomo-clock leading-none font-medium tabular-nums"
 		>
 			{text}
 		</div>

@@ -255,6 +255,18 @@ player, more than 800 ms after it told it.
 If a player told to play is not playing 1.5 seconds later, the browser has
 blocked the sound, and the next click or key anywhere tries again.
 
+Both players stay on the page in every phase, so either can be clicked. The
+current phase's is the larger, and in a yap break, when neither plays, they are
+the same size. Neither is ever smaller than 200 by 200 px, and nothing on the
+page is drawn over them except an open dialog: each playlist opens below its
+own player.
+
+**A phase change.** When the phase changes, `src/client/components/PhaseGround.tsx`
+keeps the last phase's colour behind the page and spreads the new one over it
+from the middle of the clock. The clock shrinks in a break and the players
+trade sizes at the same time. With "Less motion" on, or when the system asks for
+reduced motion, all of it happens at once.
+
 **Joining.** Once the connection is live the page catches the ledger up,
 once. If the visit came from the front page and the clock is stopped, it then
 presses start, once.
